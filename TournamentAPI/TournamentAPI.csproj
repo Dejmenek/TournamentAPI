@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <UserSecretsId>7eeb690b-8515-4d55-b7c6-3349bdbea355</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
