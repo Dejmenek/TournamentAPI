@@ -1,3 +1,6 @@
+using TournamentAPI.Common;
+using Error = TournamentAPI.Common.Error;
+
 namespace TournamentAPI.Matches;
 
 public static class MatchErrors
@@ -16,13 +19,15 @@ public static class MatchErrors
             .SetExtension("MatchId", matchId)
             .Build();
 
-    public static IError InvalidMatchWinner(int matchId, int winnerId) =>
-        ErrorBuilder.New()
-            .SetMessage("Winner must be one of the match participants.")
-            .SetCode(MatchErrorCodes.InvalidMatchWinner)
-            .SetExtension("MatchId", matchId)
-            .SetExtension("WinnerId", winnerId)
-            .Build();
+    public static Error InvalidMatchWinner(int matchId, int winnerId) =>
+        new(
+            MatchErrorCodes.InvalidMatchWinner,
+            "Winner must be one of the match participants.",
+            new Dictionary<string, object?>
+            {
+                ["MatchId"] = matchId,
+                ["WinnerId"] = winnerId
+            });
 
     public static IError TournamentNotClosed(int tournamentId) =>
         ErrorBuilder.New()
@@ -31,22 +36,26 @@ public static class MatchErrors
             .SetExtension("TournamentId", tournamentId)
             .Build();
 
-    public static IError NegativeScore(int matchId, int player1Score, int player2Score) =>
-        ErrorBuilder.New()
-            .SetMessage("Match scores cannot be negative.")
-            .SetCode(MatchErrorCodes.NegativeScore)
-            .SetExtension("MatchId", matchId)
-            .SetExtension("Player1Score", player1Score)
-            .SetExtension("Player2Score", player2Score)
-            .Build();
+    public static Error NegativeScore(int matchId, int player1Score, int player2Score) =>
+        new(
+            MatchErrorCodes.NegativeScore,
+            "Match scores cannot be negative.",
+            new Dictionary<string, object?>
+            {
+                ["MatchId"] = matchId,
+                ["Player1Score"] = player1Score,
+                ["Player2Score"] = player2Score
+            });
 
-    public static IError WinnerScoreMismatch(int matchId, int winnerId) =>
-        ErrorBuilder.New()
-            .SetMessage("The declared winner's score must be strictly greater than the opponent's score.")
-            .SetCode(MatchErrorCodes.WinnerScoreMismatch)
-            .SetExtension("MatchId", matchId)
-            .SetExtension("WinnerId", winnerId)
-            .Build();
+    public static Error WinnerScoreMismatch(int matchId, int winnerId) =>
+        new(
+            MatchErrorCodes.WinnerScoreMismatch,
+            "The declared winner's score must be strictly greater than the opponent's score.",
+            new Dictionary<string, object?>
+            {
+                ["MatchId"] = matchId,
+                ["WinnerId"] = winnerId
+            });
 
     public static IError MatchNotYetPlayed(int matchId) =>
         ErrorBuilder.New()
@@ -90,12 +99,14 @@ public static class MatchErrors
             .SetExtension("MatchId", matchId)
             .Build();
 
-    public static IError DrawRequiresEqualScores(int matchId, int player1Score, int player2Score) =>
-        ErrorBuilder.New()
-            .SetMessage("A draw requires both players to have equal scores.")
-            .SetCode(MatchErrorCodes.DrawRequiresEqualScores)
-            .SetExtension("MatchId", matchId)
-            .SetExtension("Player1Score", player1Score)
-            .SetExtension("Player2Score", player2Score)
-            .Build();
+    public static Error DrawRequiresEqualScores(int matchId, int player1Score, int player2Score) =>
+        new(
+            MatchErrorCodes.DrawRequiresEqualScores,
+            "A draw requires both players to have equal scores.",
+            new Dictionary<string, object?>
+            {
+                ["MatchId"] = matchId,
+                ["Player1Score"] = player1Score,
+                ["Player2Score"] = player2Score
+            });
 }
