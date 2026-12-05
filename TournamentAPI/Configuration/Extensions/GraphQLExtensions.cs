@@ -1,6 +1,9 @@
+using HotChocolate.Execution.Configuration;
 using TournamentAPI.Data;
+using TournamentAPI.Data.Models;
 using TournamentAPI.EventListeners;
 using TournamentAPI.Metrics;
+using TournamentAPI.Users;
 
 namespace TournamentAPI.Configuration.Extensions;
 
@@ -32,8 +35,7 @@ internal static class GraphQLExtensions
             .AddMutationConventions()
             .AddQueryConventions()
             .AddPagingArguments()
-            .AddFiltering(x => x.AddDefaults().MaxAllowedFilterOperations(32))
-            .AddSorting()
+            .AddApplicationFilteringAndSorting()
             .AddMaxExecutionDepthRule(10)
             .ModifyCostOptions(options =>
             {
@@ -42,5 +44,17 @@ internal static class GraphQLExtensions
             .AddInstrumentation();
 
         return services;
+    }
+
+    internal static IRequestExecutorBuilder AddApplicationFilteringAndSorting(this IRequestExecutorBuilder builder)
+    {
+        return builder
+            .AddFiltering(x => x
+                .AddDefaults()
+                .BindRuntimeType<ApplicationUser, ApplicationUserFilterInputType>()
+                .MaxAllowedFilterOperations(32))
+            .AddSorting(x => x
+                .AddDefaults()
+                .BindRuntimeType<ApplicationUser, ApplicationUserSortInputType>());
     }
 }
