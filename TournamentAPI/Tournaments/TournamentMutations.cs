@@ -419,7 +419,7 @@ public static partial class TournamentMutations
         ClaimsPrincipal userClaims,
         ApplicationDbContext context,
         IResolverContext resolverContext,
-        IEnumerable<IBracketCompletionStrategy> completionStrategies,
+        BracketStrategyResolver strategyResolver,
         CancellationToken token)
     {
         using var _ = resolverContext.PushEntityContext("Tournament", input.TournamentId);
@@ -460,7 +460,7 @@ public static partial class TournamentMutations
 
         context.TournamentParticipants.Remove(participant!);
 
-        var completionStrategy = completionStrategies.Single(s => s.Format == tournament.Format);
+        var completionStrategy = strategyResolver.CompletionFor(tournament.Format);
         await completionStrategy.SyncCompletionAsync(context, tournament, tournament.Bracket!.Id, frontierRound: 0, token);
 
         await context.SaveChangesAsync(token);

@@ -35,6 +35,7 @@ builder.Services.AddScoped<SingleEliminationCompletionStrategy>();
 builder.Services.AddScoped<IBracketGenerationStrategy, SingleEliminationBracketStrategy>();
 builder.Services.AddScoped<IBracketCompletionStrategy, SingleEliminationCompletionStrategy>();
 builder.Services.AddScoped<IBracketGenerationStrategy, RoundRobinBracketStrategy>();
+builder.Services.AddScoped<BracketStrategyResolver>();
 builder.Services.AddScoped<StandingsService>();
 builder.Services.AddScoped<StandingsLookupService>();
 builder.Services.AddScoped<IBracketCompletionStrategy, RoundRobinCompletionStrategy>();

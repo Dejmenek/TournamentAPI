@@ -9,6 +9,8 @@ public class RoundRobinCompletionStrategy(StandingsService standingsService) : I
 {
     public TournamentFormat Format => TournamentFormat.RoundRobin;
 
+    public bool CascadesWinnerChanges => false;
+
     public async Task SyncCompletionAsync(
         ApplicationDbContext context,
         Tournament tournament,

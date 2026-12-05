@@ -9,6 +9,8 @@ public class SingleEliminationCompletionStrategy(ILogger<SingleEliminationComple
 {
     public TournamentFormat Format => TournamentFormat.SingleElimination;
 
+    public bool CascadesWinnerChanges => true;
+
     public async Task SyncCompletionAsync(
         ApplicationDbContext context,
         Tournament tournament,

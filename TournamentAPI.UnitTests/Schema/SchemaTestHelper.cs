@@ -45,6 +45,7 @@ internal static class SchemaTestHelper
         services.AddScoped<IBracketGenerationStrategy, SingleEliminationBracketStrategy>();
         services.AddScoped<IBracketCompletionStrategy, SingleEliminationCompletionStrategy>();
         services.AddScoped<IBracketGenerationStrategy, RoundRobinBracketStrategy>();
+        services.AddScoped<BracketStrategyResolver>();
         services.AddScoped<StandingsService>();
         services.AddScoped<StandingsLookupService>();
         services.AddScoped<IBracketCompletionStrategy, RoundRobinCompletionStrategy>();

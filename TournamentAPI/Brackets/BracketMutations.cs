@@ -23,7 +23,7 @@ public static partial class BracketMutations
         ClaimsPrincipal userClaims,
         ApplicationDbContext context,
         IResolverContext resolverContext,
-        IEnumerable<IBracketGenerationStrategy> generationStrategies,
+        BracketStrategyResolver strategyResolver,
         BracketMetrics bracketMetrics,
         CancellationToken token)
     {
@@ -45,7 +45,7 @@ public static partial class BracketMutations
         if (resolverContext.TryReportError(BracketMutationValidations.ValidateEnoughParticipants(tournament.Participants.Count, tournamentId))) return null;
 
         var participantIds = tournament.Participants.Select(p => p.ParticipantId).ToList();
-        var generationStrategy = generationStrategies.Single(s => s.Format == tournament.Format);
+        var generationStrategy = strategyResolver.GenerationFor(tournament.Format);
         var bracket = generationStrategy.CreateBracket(tournamentId, participantIds);
 
         try
