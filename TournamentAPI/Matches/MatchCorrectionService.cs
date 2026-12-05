@@ -14,12 +14,7 @@ public class MatchCorrectionService(
     public async Task<Match> ApplyCorrectionAsync(
         ApplicationDbContext context,
         Match match,
-        MatchStatus previousStatus,
-        int? previousWinnerId,
-        int previousPlayer1Id,
-        int? previousPlayer2Id,
-        int previousPlayer1Score,
-        int previousPlayer2Score,
+        MatchSnapshot previous,
         int performedByUserId,
         Guid correlationId,
         bool allowCascade,
@@ -31,23 +26,23 @@ public class MatchCorrectionService(
 
         context.MatchCorrectionAudits.Add(BuildAuditRow(
             match,
-            previousStatus, previousWinnerId, previousPlayer1Id, previousPlayer2Id, previousPlayer1Score, previousPlayer2Score,
+            previous,
             correlationId, triggeredByMatchId: null, performedByUserId, notes: null));
 
-        if (!allowCascade || previousWinnerId == match.WinnerId)
+        if (!allowCascade || previous.WinnerId == match.WinnerId)
             return match;
 
         logger.LogInformation(
             "Match {MatchId} result corrected: winner {PreviousWinnerId} -> {NewWinnerId}, score {PreviousPlayer1Score}-{PreviousPlayer2Score} -> {NewPlayer1Score}-{NewPlayer2Score}",
             match.Id,
-            previousWinnerId,
+            previous.WinnerId,
             match.WinnerId,
-            previousPlayer1Score,
-            previousPlayer2Score,
+            previous.Player1Score,
+            previous.Player2Score,
             match.Player1Score,
             match.Player2Score);
 
-        return await PropagateAsync(context, match, previousWinnerId, performedByUserId, correlationId, token);
+        return await PropagateAsync(context, match, previous.WinnerId, performedByUserId, correlationId, token);
     }
 
     public async Task RecordIdempotentDuplicateAsync(
@@ -58,9 +53,7 @@ public class MatchCorrectionService(
     {
         context.MatchCorrectionAudits.Add(BuildAuditRow(
             currentCommittedState,
-            currentCommittedState.Status, currentCommittedState.WinnerId,
-            currentCommittedState.Player1Id, currentCommittedState.Player2Id,
-            currentCommittedState.Player1Score, currentCommittedState.Player2Score,
+            MatchSnapshot.From(currentCommittedState),
             correlationId: Guid.NewGuid(),
             triggeredByMatchId: null,
             performedByUserId,
@@ -113,12 +106,7 @@ public class MatchCorrectionService(
 
             var downstream = nextRoundMatches.Single(m => m.Id == downstreamMatchId);
 
-            var previousStatus = downstream.Status;
-            var previousWinnerId = downstream.WinnerId;
-            var previousPlayer1Id = downstream.Player1Id;
-            var previousPlayer2Id = downstream.Player2Id;
-            var previousPlayer1Score = downstream.Player1Score;
-            var previousPlayer2Score = downstream.Player2Score;
+            var previousDownstream = MatchSnapshot.From(downstream);
 
             var newParticipantId = upstreamMatch.WinnerId!.Value;
 
@@ -134,12 +122,12 @@ public class MatchCorrectionService(
 
                 context.MatchCorrectionAudits.Add(BuildAuditRow(
                     downstream,
-                    previousStatus, previousWinnerId, previousPlayer1Id, previousPlayer2Id, previousPlayer1Score, previousPlayer2Score,
+                    previousDownstream,
                     correlationId, upstreamMatch.Id, performedByUserId,
                     notes: "Auto-advanced bye after upstream correction."));
 
                 upstreamMatch = downstream;
-                upstreamPreviousWinnerId = previousWinnerId;
+                upstreamPreviousWinnerId = previousDownstream.WinnerId;
                 continue;
             }
 
@@ -147,7 +135,7 @@ public class MatchCorrectionService(
             {
                 context.MatchCorrectionAudits.Add(BuildAuditRow(
                     downstream,
-                    previousStatus, previousWinnerId, previousPlayer1Id, previousPlayer2Id, previousPlayer1Score, previousPlayer2Score,
+                    previousDownstream,
                     correlationId, upstreamMatch.Id, performedByUserId,
                     notes: "Participant swapped after upstream correction; match not yet played."));
 
@@ -159,7 +147,7 @@ public class MatchCorrectionService(
 
             context.MatchCorrectionAudits.Add(BuildAuditRow(
                 downstream,
-                previousStatus, previousWinnerId, previousPlayer1Id, previousPlayer2Id, previousPlayer1Score, previousPlayer2Score,
+                previousDownstream,
                 correlationId, upstreamMatch.Id, performedByUserId,
                 notes: "Invalidated by upstream correction."));
 
@@ -169,12 +157,7 @@ public class MatchCorrectionService(
 
     private static MatchCorrectionAudit BuildAuditRow(
         Match match,
-        MatchStatus previousStatus,
-        int? previousWinnerId,
-        int previousPlayer1Id,
-        int? previousPlayer2Id,
-        int previousPlayer1Score,
-        int previousPlayer2Score,
+        MatchSnapshot previous,
         Guid correlationId,
         int? triggeredByMatchId,
         int performedByUserId,
@@ -185,17 +168,17 @@ public class MatchCorrectionService(
             MatchId = match.Id,
             CorrelationId = correlationId,
             TriggeredByMatchId = triggeredByMatchId,
-            PreviousStatus = previousStatus,
+            PreviousStatus = previous.Status,
             NewStatus = match.Status,
-            PreviousWinnerId = previousWinnerId,
+            PreviousWinnerId = previous.WinnerId,
             NewWinnerId = match.WinnerId,
-            PreviousPlayer1Id = previousPlayer1Id,
+            PreviousPlayer1Id = previous.Player1Id,
             NewPlayer1Id = match.Player1Id,
-            PreviousPlayer2Id = previousPlayer2Id,
+            PreviousPlayer2Id = previous.Player2Id,
             NewPlayer2Id = match.Player2Id,
-            PreviousPlayer1Score = previousPlayer1Score,
+            PreviousPlayer1Score = previous.Player1Score,
             NewPlayer1Score = match.Player1Score,
-            PreviousPlayer2Score = previousPlayer2Score,
+            PreviousPlayer2Score = previous.Player2Score,
             NewPlayer2Score = match.Player2Score,
             PerformedByUserId = performedByUserId,
             PerformedAtUtc = DateTime.UtcNow,

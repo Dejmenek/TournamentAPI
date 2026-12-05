@@ -407,10 +407,11 @@ public class MatchCorrectionMutationTests : BaseIntegrationTest
     {
         var matchId = 14;
         using var client = await LoginAsync("carol@example.com");
+        var version = await GetVersionAsync(matchId);
 
         var response = await client.ExecuteMutationAsync<CorrectMatchResultResponse>(
             Shared.MutationExamples.Mutations.Match.CorrectMatchResult,
-            CorrectMatchResultVariables(matchId, 5, 3, 1, "dummy"));
+            CorrectMatchResultVariables(matchId, 5, 3, 1, version));
 
         Assert.True(response.HasErrors);
         var error = response.Errors!.First();
@@ -423,10 +424,11 @@ public class MatchCorrectionMutationTests : BaseIntegrationTest
     {
         var matchId = 14;
         using var client = await LoginAsync("carol@example.com");
+        var version = await GetVersionAsync(matchId);
 
         var response = await client.ExecuteMutationAsync<CorrectMatchResultResponse>(
             Shared.MutationExamples.Mutations.Match.CorrectMatchResult,
-            CorrectMatchResultVariables(matchId, 1, -1, 3, "dummy"));
+            CorrectMatchResultVariables(matchId, 1, -1, 3, version));
 
         Assert.True(response.HasErrors);
         var error = response.Errors!.First();
@@ -439,10 +441,11 @@ public class MatchCorrectionMutationTests : BaseIntegrationTest
     {
         var matchId = 14;
         using var client = await LoginAsync("carol@example.com");
+        var version = await GetVersionAsync(matchId);
 
         var response = await client.ExecuteMutationAsync<CorrectMatchResultResponse>(
             Shared.MutationExamples.Mutations.Match.CorrectMatchResult,
-            CorrectMatchResultVariables(matchId, 1, 1, 3, "dummy"));
+            CorrectMatchResultVariables(matchId, 1, 1, 3, version));
 
         Assert.True(response.HasErrors);
         var error = response.Errors!.First();

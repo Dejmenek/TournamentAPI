@@ -55,33 +55,14 @@ public static partial class MatchMutations
         if (resolverContext.TryReportError(MatchValidations.ValidateDrawAllowedForFormat(tournament, match.Id, winnerId)))
             return null;
 
-        if (resolverContext.TryReportError(MatchValidations.ValidateScoresAreNonNegative(match.Id, player1Score, player2Score)))
+        var recorded = match.RecordResult(winnerId, player1Score, player2Score);
+
+        if (resolverContext.TryReportError(recorded))
             return null;
 
-        if (resolverContext.TryReportError(MatchValidations.ValidateDrawHasEqualScores(match.Id, winnerId, player1Score, player2Score)))
-            return null;
+        var previous = recorded.Value;
 
-        if (winnerId is not null)
-        {
-            if (resolverContext.TryReportError(MatchValidations.ValidateWinnerIsParticipant(match, winnerId.Value)))
-                return null;
-
-            if (resolverContext.TryReportError(MatchValidations.ValidateWinnerHasHigherScore(match, winnerId.Value, player1Score, player2Score)))
-                return null;
-        }
-
-        var isReplay = match.Status == MatchStatus.NeedsReplay;
-        var previousStatus = match.Status;
-        var previousWinnerId = match.WinnerId;
-        var previousPlayer1Id = match.Player1Id;
-        var previousPlayer2Id = match.Player2Id;
-        var previousPlayer1Score = match.Player1Score;
-        var previousPlayer2Score = match.Player2Score;
-
-        match.WinnerId = winnerId;
-        match.Player1Score = player1Score;
-        match.Player2Score = player2Score;
-        match.Status = winnerId is null ? MatchStatus.Drawn : MatchStatus.Played;
+        var isReplay = previous.Status == MatchStatus.NeedsReplay;
 
         try
         {
@@ -93,12 +74,7 @@ public static partial class MatchMutations
                 frontierMatch = await matchCorrectionService.ApplyCorrectionAsync(
                     context,
                     match,
-                    previousStatus,
-                    previousWinnerId,
-                    previousPlayer1Id,
-                    previousPlayer2Id,
-                    previousPlayer1Score,
-                    previousPlayer2Score,
+                    previous,
                     userId,
                     Guid.NewGuid(),
                     allowCascade: completionStrategy.CascadesWinnerChanges,
@@ -170,21 +146,6 @@ public static partial class MatchMutations
         if (resolverContext.TryReportError(MatchValidations.ValidateDrawAllowedForFormat(tournament, match.Id, winnerId)))
             return null;
 
-        if (resolverContext.TryReportError(MatchValidations.ValidateScoresAreNonNegative(match.Id, player1Score, player2Score)))
-            return null;
-
-        if (resolverContext.TryReportError(MatchValidations.ValidateDrawHasEqualScores(match.Id, winnerId, player1Score, player2Score)))
-            return null;
-
-        if (winnerId is not null)
-        {
-            if (resolverContext.TryReportError(MatchValidations.ValidateWinnerIsParticipant(match, winnerId.Value)))
-                return null;
-
-            if (resolverContext.TryReportError(MatchValidations.ValidateWinnerHasHigherScore(match, winnerId.Value, player1Score, player2Score)))
-                return null;
-        }
-
         if (!MatchVersionCodec.TryDecode(version, out var decodedRowVersion))
         {
             resolverContext.ReportError(MatchErrors.InvalidVersionToken(matchId));
@@ -193,17 +154,12 @@ public static partial class MatchMutations
 
         context.Entry(match).Property(m => m.RowVersion).OriginalValue = decodedRowVersion;
 
-        var previousStatus = match.Status;
-        var previousWinnerId = match.WinnerId;
-        var previousPlayer1Id = match.Player1Id;
-        var previousPlayer2Id = match.Player2Id;
-        var previousPlayer1Score = match.Player1Score;
-        var previousPlayer2Score = match.Player2Score;
+        var recorded = match.RecordResult(winnerId, player1Score, player2Score);
 
-        match.WinnerId = winnerId;
-        match.Player1Score = player1Score;
-        match.Player2Score = player2Score;
-        match.Status = winnerId is null ? MatchStatus.Drawn : MatchStatus.Played;
+        if (resolverContext.TryReportError(recorded))
+            return null;
+
+        var previous = recorded.Value;
 
         try
         {
@@ -211,12 +167,7 @@ public static partial class MatchMutations
             var frontierMatch = await matchCorrectionService.ApplyCorrectionAsync(
                 context,
                 match,
-                previousStatus,
-                previousWinnerId,
-                previousPlayer1Id,
-                previousPlayer2Id,
-                previousPlayer1Score,
-                previousPlayer2Score,
+                previous,
                 userId,
                 Guid.NewGuid(),
                 allowCascade: completionStrategy.CascadesWinnerChanges,
