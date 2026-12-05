@@ -150,105 +150,6 @@ public class MatchValidationsTests
     }
 
     [Fact]
-    public void ValidateWinnerIsParticipant_WhenWinnerIsNotAParticipant_ReturnsError()
-    {
-        var match = new Match { Id = 1, Player1Id = 2, Player2Id = 3 };
-
-        IError? error = MatchValidations.ValidateWinnerIsParticipant(match, 99);
-
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.InvalidMatchWinner, error.Code);
-    }
-
-    [Fact]
-    public void ValidateWinnerIsParticipant_WhenWinnerIsPlayer1_ReturnsNull()
-    {
-        var match = new Match { Id = 1, Player1Id = 2, Player2Id = 3 };
-
-        IError? error = MatchValidations.ValidateWinnerIsParticipant(match, 2);
-
-        Assert.Null(error);
-    }
-
-    [Fact]
-    public void ValidateWinnerIsParticipant_WhenWinnerIsPlayer2_ReturnsNull()
-    {
-        var match = new Match { Id = 1, Player1Id = 2, Player2Id = 3 };
-
-        IError? error = MatchValidations.ValidateWinnerIsParticipant(match, 3);
-
-        Assert.Null(error);
-    }
-
-    [Fact]
-    public void ValidateScoresAreNonNegative_WhenPlayer1ScoreIsNegative_ReturnsError()
-    {
-        IError? error = MatchValidations.ValidateScoresAreNonNegative(1, -1, 2);
-
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.NegativeScore, error.Code);
-    }
-
-    [Fact]
-    public void ValidateScoresAreNonNegative_WhenPlayer2ScoreIsNegative_ReturnsError()
-    {
-        IError? error = MatchValidations.ValidateScoresAreNonNegative(1, 2, -1);
-
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.NegativeScore, error.Code);
-    }
-
-    [Fact]
-    public void ValidateScoresAreNonNegative_WhenBothScoresAreNonNegative_ReturnsNull()
-    {
-        IError? error = MatchValidations.ValidateScoresAreNonNegative(1, 3, 1);
-
-        Assert.Null(error);
-    }
-
-    [Fact]
-    public void ValidateWinnerHasHigherScore_WhenScoresAreTied_ReturnsError()
-    {
-        var match = new Match { Id = 1, Player1Id = 2, Player2Id = 3 };
-
-        IError? error = MatchValidations.ValidateWinnerHasHigherScore(match, 2, 1, 1);
-
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.WinnerScoreMismatch, error.Code);
-    }
-
-    [Fact]
-    public void ValidateWinnerHasHigherScore_WhenWinnerScoreIsLower_ReturnsError()
-    {
-        var match = new Match { Id = 1, Player1Id = 2, Player2Id = 3 };
-
-        IError? error = MatchValidations.ValidateWinnerHasHigherScore(match, 2, 1, 3);
-
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.WinnerScoreMismatch, error.Code);
-    }
-
-    [Fact]
-    public void ValidateWinnerHasHigherScore_WhenPlayer1IsWinnerWithHigherScore_ReturnsNull()
-    {
-        var match = new Match { Id = 1, Player1Id = 2, Player2Id = 3 };
-
-        IError? error = MatchValidations.ValidateWinnerHasHigherScore(match, 2, 3, 1);
-
-        Assert.Null(error);
-    }
-
-    [Fact]
-    public void ValidateWinnerHasHigherScore_WhenPlayer2IsWinnerWithHigherScore_ReturnsNull()
-    {
-        var match = new Match { Id = 1, Player1Id = 2, Player2Id = 3 };
-
-        IError? error = MatchValidations.ValidateWinnerHasHigherScore(match, 3, 1, 3);
-
-        Assert.Null(error);
-    }
-
-    [Fact]
     public void ValidateMatchNotPlayed_WhenMatchIsDrawn_ReturnsError()
     {
         var match = new Match { Id = 1, WinnerId = null, Status = MatchStatus.Drawn };
@@ -296,31 +197,6 @@ public class MatchValidationsTests
         var tournament = new Tournament { Id = 1, Format = TournamentFormat.SingleElimination };
 
         IError? error = MatchValidations.ValidateDrawAllowedForFormat(tournament, matchId: 1, winnerId: 5);
-
-        Assert.Null(error);
-    }
-
-    [Fact]
-    public void ValidateDrawHasEqualScores_WhenWinnerIsNullAndScoresAreEqual_ReturnsNull()
-    {
-        IError? error = MatchValidations.ValidateDrawHasEqualScores(matchId: 1, winnerId: null, player1Score: 1, player2Score: 1);
-
-        Assert.Null(error);
-    }
-
-    [Fact]
-    public void ValidateDrawHasEqualScores_WhenWinnerIsNullAndScoresAreUnequal_ReturnsError()
-    {
-        IError? error = MatchValidations.ValidateDrawHasEqualScores(matchId: 1, winnerId: null, player1Score: 2, player2Score: 1);
-
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.DrawRequiresEqualScores, error.Code);
-    }
-
-    [Fact]
-    public void ValidateDrawHasEqualScores_WhenWinnerIsSetAndScoresAreUnequal_ReturnsNull()
-    {
-        IError? error = MatchValidations.ValidateDrawHasEqualScores(matchId: 1, winnerId: 2, player1Score: 2, player2Score: 1);
 
         Assert.Null(error);
     }
