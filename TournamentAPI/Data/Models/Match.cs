@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TournamentAPI.Common;
 using TournamentAPI.Matches;
 using RecordedResult = TournamentAPI.Common.Result<TournamentAPI.Matches.MatchSnapshot>;
 
@@ -66,5 +67,16 @@ public class Match : ISoftDeletable
         Status = winnerId is null ? MatchStatus.Drawn : MatchStatus.Played;
 
         return previous;
+    }
+
+    [GraphQLIgnore]
+    public void Forfeit(int participantId)
+    {
+        if (participantId != Player1Id && participantId != Player2Id)
+            throw new DomainException($"Participant {participantId} is not part of match {Id}.");
+
+        var opponentId = (participantId == Player1Id ? Player2Id : Player1Id) ?? throw new DomainException($"Match {Id} has no opponent for participant {participantId} to forfeit to.");
+        WinnerId = opponentId;
+        Status = MatchStatus.Played;
     }
 }
