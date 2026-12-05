@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TournamentAPI.Brackets;
 using TournamentAPI.Data;
 using TournamentAPI.Data.Models;
 using TournamentAPI.Metrics;
@@ -11,7 +12,36 @@ public class MatchCorrectionService(
     MatchCascadePositionCalculator cascadePositionCalculator,
     MatchMetrics matchMetrics)
 {
-    public async Task<Match> ApplyCorrectionAsync(
+    public Task SyncCompletionAsync(
+        ApplicationDbContext context,
+        Tournament tournament,
+        Match match,
+        IBracketCompletionStrategy completionStrategy,
+        CancellationToken token)
+        => completionStrategy.SyncCompletionAsync(context, tournament, match.BracketId, match.Round, token);
+
+    public async Task ApplyCorrectionAndSyncCompletionAsync(
+        ApplicationDbContext context,
+        Tournament tournament,
+        Match match,
+        MatchSnapshot previous,
+        IBracketCompletionStrategy completionStrategy,
+        int performedByUserId,
+        CancellationToken token)
+    {
+        var frontierMatch = await ApplyCorrectionAsync(
+            context,
+            match,
+            previous,
+            performedByUserId,
+            Guid.NewGuid(),
+            allowCascade: completionStrategy.CascadesWinnerChanges,
+            token);
+
+        await completionStrategy.SyncCompletionAsync(context, tournament, match.BracketId, frontierMatch.Round, token);
+    }
+
+    private async Task<Match> ApplyCorrectionAsync(
         ApplicationDbContext context,
         Match match,
         MatchSnapshot previous,
