@@ -454,8 +454,7 @@ public static partial class TournamentMutations
 
         foreach (var match in scheduledMatches)
         {
-            match.WinnerId = match.Player1Id == input.ParticipantId ? match.Player2Id!.Value : match.Player1Id;
-            match.Status = MatchStatus.Played;
+            match.Forfeit(input.ParticipantId);
         }
 
         context.TournamentParticipants.Remove(participant!);
