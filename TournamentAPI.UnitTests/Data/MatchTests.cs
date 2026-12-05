@@ -1,3 +1,4 @@
+using TournamentAPI.Common;
 using TournamentAPI.Data.Models;
 using TournamentAPI.Matches;
 
@@ -144,5 +145,52 @@ public class MatchTests
         var result = match.RecordResult(99, -1, -2);
 
         Assert.Equal(MatchErrorCodes.NegativeScore, result.Error.Code);
+    }
+
+    [Fact]
+    public void Forfeit_WhenPlayer1Forfeits_MakesPlayer2TheWinnerWithScoresAtZero()
+    {
+        var match = NewMatch();
+
+        match.Forfeit(2);
+
+        Assert.Equal(3, match.WinnerId);
+        Assert.Equal(MatchStatus.Played, match.Status);
+        Assert.Equal(0, match.Player1Score);
+        Assert.Equal(0, match.Player2Score);
+    }
+
+    [Fact]
+    public void Forfeit_WhenPlayer2Forfeits_MakesPlayer1TheWinner()
+    {
+        var match = NewMatch();
+
+        match.Forfeit(3);
+
+        Assert.Equal(2, match.WinnerId);
+        Assert.Equal(MatchStatus.Played, match.Status);
+    }
+
+    [Fact]
+    public void Forfeit_WhenParticipantIsNotInTheMatch_ThrowsDomainExceptionAndLeavesMatchUnchanged()
+    {
+        var match = NewMatch();
+
+        Assert.Throws<DomainException>(() => match.Forfeit(99));
+
+        Assert.Equal(MatchStatus.Scheduled, match.Status);
+        Assert.Null(match.WinnerId);
+    }
+
+    [Fact]
+    public void Forfeit_WhenThereIsNoOpponent_ThrowsDomainExceptionAndLeavesMatchUnchanged()
+    {
+        var match = NewMatch();
+        match.Player2Id = null;
+
+        Assert.Throws<DomainException>(() => match.Forfeit(2));
+
+        Assert.Equal(MatchStatus.Scheduled, match.Status);
+        Assert.Null(match.WinnerId);
     }
 }
