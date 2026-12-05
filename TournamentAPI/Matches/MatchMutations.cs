@@ -85,6 +85,7 @@ public static partial class MatchMutations
 
         try
         {
+            var completionStrategy = strategyResolver.CompletionFor(tournament.Format);
             var frontierMatch = match;
 
             if (isReplay)
@@ -100,11 +101,10 @@ public static partial class MatchMutations
                     previousPlayer2Score,
                     userId,
                     Guid.NewGuid(),
-                    allowCascade: tournament.Format == TournamentFormat.SingleElimination,
+                    allowCascade: completionStrategy.CascadesWinnerChanges,
                     token);
             }
 
-            var completionStrategy = strategyResolver.CompletionFor(tournament.Format);
             await completionStrategy.SyncCompletionAsync(context, tournament, match.BracketId, frontierMatch.Round, token);
 
             await context.SaveChangesAsync(token);
@@ -207,6 +207,7 @@ public static partial class MatchMutations
 
         try
         {
+            var completionStrategy = strategyResolver.CompletionFor(tournament.Format);
             var frontierMatch = await matchCorrectionService.ApplyCorrectionAsync(
                 context,
                 match,
@@ -218,10 +219,9 @@ public static partial class MatchMutations
                 previousPlayer2Score,
                 userId,
                 Guid.NewGuid(),
-                allowCascade: tournament.Format == TournamentFormat.SingleElimination,
+                allowCascade: completionStrategy.CascadesWinnerChanges,
                 token);
 
-            var completionStrategy = strategyResolver.CompletionFor(tournament.Format);
             await completionStrategy.SyncCompletionAsync(context, tournament, match.BracketId, frontierMatch.Round, token);
 
             await context.SaveChangesAsync(token);
