@@ -25,7 +25,7 @@ public static partial class MatchMutations
         IResolverContext resolverContext,
         ApplicationDbContext context,
         MatchCorrectionService matchCorrectionService,
-        IEnumerable<IBracketCompletionStrategy> completionStrategies,
+        BracketStrategyResolver strategyResolver,
         MatchMetrics matchMetrics,
         CancellationToken token)
     {
@@ -104,7 +104,7 @@ public static partial class MatchMutations
                     token);
             }
 
-            var completionStrategy = completionStrategies.Single(s => s.Format == tournament.Format);
+            var completionStrategy = strategyResolver.CompletionFor(tournament.Format);
             await completionStrategy.SyncCompletionAsync(context, tournament, match.BracketId, frontierMatch.Round, token);
 
             await context.SaveChangesAsync(token);
@@ -132,7 +132,7 @@ public static partial class MatchMutations
         ApplicationDbContext context,
         ILoggerFactory loggerFactory,
         MatchCorrectionService matchCorrectionService,
-        IEnumerable<IBracketCompletionStrategy> completionStrategies,
+        BracketStrategyResolver strategyResolver,
         MatchMetrics matchMetrics,
         CancellationToken token)
     {
@@ -221,7 +221,7 @@ public static partial class MatchMutations
                 allowCascade: tournament.Format == TournamentFormat.SingleElimination,
                 token);
 
-            var completionStrategy = completionStrategies.Single(s => s.Format == tournament.Format);
+            var completionStrategy = strategyResolver.CompletionFor(tournament.Format);
             await completionStrategy.SyncCompletionAsync(context, tournament, match.BracketId, frontierMatch.Round, token);
 
             await context.SaveChangesAsync(token);
