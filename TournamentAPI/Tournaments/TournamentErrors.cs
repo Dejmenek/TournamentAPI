@@ -1,4 +1,6 @@
+using TournamentAPI.Common;
 using TournamentAPI.Data.Models;
+using Error = TournamentAPI.Common.Error;
 
 namespace TournamentAPI.Tournaments;
 
@@ -71,19 +73,17 @@ public static class TournamentErrors
             .SetExtension("StartDate", startDate)
             .Build();
 
-    public static IError CannotReopenTournamentWithBracket(int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("Tournament cannot be reopened because a bracket already exists.")
-            .SetCode(TournamentErrorCodes.CannotReopenTournamentWithBracket)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error CannotReopenTournamentWithBracket(int tournamentId) =>
+        new(
+            TournamentErrorCodes.CannotReopenTournamentWithBracket,
+            "Tournament cannot be reopened because a bracket already exists.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
-    public static IError CannotReopenTournamentAfterStartDate(int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("Tournament cannot be reopened because its StartDate has already passed.")
-            .SetCode(TournamentErrorCodes.CannotReopenTournamentAfterStartDate)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error CannotReopenTournamentAfterStartDate(int tournamentId) =>
+        new(
+            TournamentErrorCodes.CannotReopenTournamentAfterStartDate,
+            "Tournament cannot be reopened because its StartDate has already passed.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
     public static IError CannotDeleteTournamentWithBracket(int tournamentId) =>
         ErrorBuilder.New()
@@ -92,18 +92,16 @@ public static class TournamentErrors
             .SetExtension("TournamentId", tournamentId)
             .Build();
 
-    public static IError TournamentStatusCannotBeSetManually() =>
-        ErrorBuilder.New()
-            .SetMessage("Tournament status cannot be manually set to Completed; it is set automatically once the final match is decided.")
-            .SetCode(TournamentErrorCodes.StatusCannotBeSetManually)
-            .Build();
+    public static Error StatusCannotBeSetManually() =>
+        new(
+            TournamentErrorCodes.StatusCannotBeSetManually,
+            "Tournament status cannot be manually set to Completed; it is set automatically once the final match is decided.");
 
-    public static IError CannotChangeCompletedTournamentStatus(int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("Tournament status cannot be changed once the tournament is Completed.")
-            .SetCode(TournamentErrorCodes.CannotChangeCompletedStatus)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error CannotChangeCompletedTournamentStatus(int tournamentId) =>
+        new(
+            TournamentErrorCodes.CannotChangeCompletedStatus,
+            "Tournament status cannot be changed once the tournament is Completed.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
     public static IError NotAuthorizedForWithdrawal(int userId, int tournamentId, int participantId) =>
         ErrorBuilder.New()
@@ -179,15 +177,9 @@ public static class TournamentErrors
             .SetExtension("TournamentId", tournamentId)
             .Build();
 
-    public static IError PrizePoolNotFunded(int? tournamentId)
-    {
-        var builder = ErrorBuilder.New()
-            .SetMessage("Tournament cannot be opened until its prize pool is funded.")
-            .SetCode(TournamentErrorCodes.PrizePoolNotFunded);
-
-        if (tournamentId is not null)
-            builder.SetExtension("TournamentId", tournamentId.Value);
-
-        return builder.Build();
-    }
+    public static Error PrizePoolNotFunded(int? tournamentId) =>
+        new(
+            TournamentErrorCodes.PrizePoolNotFunded,
+            "Tournament cannot be opened until its prize pool is funded.",
+            tournamentId is null ? null : new Dictionary<string, object?> { ["TournamentId"] = tournamentId.Value });
 }
