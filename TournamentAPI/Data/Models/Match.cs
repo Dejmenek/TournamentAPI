@@ -79,4 +79,38 @@ public class Match : ISoftDeletable
         WinnerId = opponentId;
         Status = MatchStatus.Played;
     }
+
+    [GraphQLIgnore]
+    public void ReplaceParticipant(int? newParticipantId, int? previousParticipantId)
+    {
+        if (newParticipantId is null)
+            throw new DomainException($"Match {Id} can't take a new participant, because the upstream match has no winner.");
+
+        if (previousParticipantId is null)
+            throw new DomainException($"Match {Id} can't replace a participant, because the upstream match had no previous winner.");
+
+        if (Player1Id == previousParticipantId)
+            Player1Id = newParticipantId.Value;
+        else if (Player2Id == previousParticipantId)
+            Player2Id = newParticipantId.Value;
+        else
+            throw new DomainException($"Participant {previousParticipantId} is not part of match {Id}, so it can't be replaced.");
+    }
+
+    [GraphQLIgnore]
+    public void MarkNeedsReplay()
+    {
+        if (Status == MatchStatus.Scheduled)
+            throw new DomainException($"Match {Id} is scheduled and has not yet been played, so it can't be marked as needing a replay.");
+        Status = MatchStatus.NeedsReplay;
+    }
+
+    [GraphQLIgnore]
+    public void AdvanceBye()
+    {
+        if (Player2Id is not null)
+            throw new DomainException($"Match {Id} has two participants, so it can't be auto-advanced.");
+        WinnerId = Player1Id;
+        Status = MatchStatus.Played;
+    }
 }
