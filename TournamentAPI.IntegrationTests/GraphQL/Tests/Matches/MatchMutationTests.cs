@@ -267,6 +267,60 @@ public class MatchMutationTests : BaseIntegrationTest
     }
 
     [Fact]
+    public async Task Play_ReturnsTournamentNotClosedError_WhenTournamentIsNotClosed()
+    {
+        // Arrange
+        var matchId = 14;
+        var tournamentId = 7;
+        var tournament = await DbContext.Tournaments.FirstAsync(t => t.Id == tournamentId);
+        tournament.Status = TournamentStatus.Open;
+        await DbContext.SaveChangesAsync();
+
+        using var client = CreateClient();
+
+        var tokenResponse = await client.ExecuteMutationAsync<LoginResponse>(
+            Shared.MutationExamples.Mutations.Users.LoginUser,
+            new
+            {
+                input = new
+                {
+                    email = "carol@example.com",
+                    password = "Password123!"
+                }
+            });
+        client.SetAuthToken(tokenResponse.Data.LoginUser.String);
+
+        var variables = new
+        {
+            input = new
+            {
+                matchId = matchId,
+                winnerId = 1,
+                player1Score = 3,
+                player2Score = 1
+            }
+        };
+
+        // Act
+        var response = await client.ExecuteMutationAsync<PlayMatchResponse>(
+            Shared.MutationExamples.Mutations.Match.Play,
+            variables);
+
+        // Assert
+        Assert.True(response.HasErrors);
+        Assert.NotNull(response.Data);
+        Assert.NotNull(response.Data.Play);
+        Assert.Null(response.Data.Play.Boolean);
+        Assert.NotNull(response.Errors);
+
+        var error = response.Errors.First();
+        var expectedError = MatchErrors.TournamentNotClosed(tournamentId);
+        Assert.Equal(expectedError.Code, error.Extensions!["code"]?.ToString());
+        Assert.Equal(expectedError.Message, error.Message);
+        Assert.Equal(expectedError.Extensions!["TournamentId"]?.ToString(), error.Extensions["TournamentId"]?.ToString());
+    }
+
+    [Fact]
     public async Task Play_ReturnsMatchAlreadyPlayedError_WhenMatchHasAlreadyBeenPlayed()
     {
         // Arrange
