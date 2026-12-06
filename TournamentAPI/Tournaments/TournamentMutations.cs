@@ -59,14 +59,8 @@ public static partial class TournamentMutations
             return null;
         }
 
-        var participant = new TournamentParticipant
-        {
-            TournamentId = tournamentId,
-            ParticipantId = userId,
-            SlotNumber = tournament.Participants.Count + 1
-        };
+        tournament.Enroll(userId);
 
-        context.TournamentParticipants.Add(participant);
         try
         {
             await context.SaveChangesAsync(token);
