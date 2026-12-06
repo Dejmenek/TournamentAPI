@@ -1,19 +1,23 @@
+using TournamentAPI.Common;
+using Error = TournamentAPI.Common.Error;
+
 namespace TournamentAPI.Users;
 
 public static class UserErrors
 {
-    public static IError UserNotFound(int userId) =>
-        ErrorBuilder.New()
-            .SetMessage("The specified user was not found.")
-            .SetCode(UserErrorCodes.UserNotFound)
-            .SetExtension("UserId", userId)
-            .Build();
+    public static Error UserNotFound(int userId) =>
+        new(
+            UserErrorCodes.UserNotFound,
+            "The specified user was not found.",
+            new Dictionary<string, object?>
+            {
+                ["UserId"] = userId
+            });
 
-    public static IError InvalidCredentials() =>
-        ErrorBuilder.New()
-            .SetMessage("The provided credentials are invalid.")
-            .SetCode(UserErrorCodes.InvalidCredentials)
-            .Build();
+    public static Error InvalidCredentials() =>
+        new(
+            UserErrorCodes.InvalidCredentials,
+            "The provided credentials are invalid.");
 
     public static IError RegistrationFailed(string[] errors) =>
         ErrorBuilder.New()
@@ -22,29 +26,25 @@ public static class UserErrors
             .SetExtension("Errors", errors)
             .Build();
 
-    public static IError RefreshTokenExpired() =>
-        ErrorBuilder.New()
-            .SetMessage("The refresh token has expired.")
-            .SetCode(UserErrorCodes.RefreshTokenExpired)
-            .Build();
+    public static Error RefreshTokenExpired() =>
+        new(
+            UserErrorCodes.RefreshTokenExpired,
+            "The refresh token has expired.");
 
-    public static IError RefreshTokenInvalid() =>
-        ErrorBuilder.New()
-            .SetMessage("The refresh token is invalid.")
-            .SetCode(UserErrorCodes.RefreshTokenInvalid)
-            .Build();
+    public static Error RefreshTokenInvalid() =>
+        new(
+            UserErrorCodes.RefreshTokenInvalid,
+            "The refresh token is invalid.");
 
-    public static IError RefreshTokenConflict() =>
-        ErrorBuilder.New()
-            .SetMessage("The refresh token was already used to obtain a new token. Please try refreshing again.")
-            .SetCode(UserErrorCodes.RefreshTokenConflict)
-            .Build();
+    public static Error RefreshTokenConflict() =>
+        new(
+            UserErrorCodes.RefreshTokenConflict,
+            "The refresh token was already used to obtain a new token. Please try refreshing again.");
 
-    public static IError RefreshTokenReused() =>
-        ErrorBuilder.New()
-            .SetMessage("This refresh token has already been used. All active sessions have been revoked as a precaution.")
-            .SetCode(UserErrorCodes.RefreshTokenReused)
-            .Build();
+    public static Error RefreshTokenReused() =>
+        new(
+            UserErrorCodes.RefreshTokenReused,
+            "This refresh token has already been used. All active sessions have been revoked as a precaution.");
 
     public static IError UnableToSetRefreshTokenCookie() =>
         ErrorBuilder.New()
@@ -58,9 +58,8 @@ public static class UserErrors
             .SetCode(UserErrorCodes.HttpContextUnavailable)
             .Build();
 
-    public static IError AccountLockedOut =>
-        ErrorBuilder.New()
-            .SetMessage("The account is locked out due to multiple failed login attempts.")
-            .SetCode(UserErrorCodes.AccountLockedOut)
-            .Build();
+    public static Error AccountLockedOut =>
+        new(
+            UserErrorCodes.AccountLockedOut,
+            "The account is locked out due to multiple failed login attempts.");
 }

@@ -44,6 +44,7 @@ builder.Services.AddScoped<MatchCorrectionService>();
 builder.Services.AddScoped<ParticipantsService>();
 builder.Services.AddScoped<TournamentLookupService>();
 builder.Services.AddScoped<UserTournamentsService>();
+builder.Services.AddScoped<UserAuthService>();
 builder.Services.AddApplicationDatabase();
 builder.Services.AddApplicationRateLimiting();
 builder.Services.AddApplicationTelemetry();

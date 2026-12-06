@@ -215,6 +215,45 @@ public class UserMutationTests : BaseIntegrationTest
     }
 
     [Fact]
+    public async Task LoginUser_ReturnsInvalidCredentials_WhenEmailIsUnknown()
+    {
+        // Arrange
+        var email = "nobody@example.com";
+        var password = "Password123!";
+
+        // Act
+        using var client = CreateClient();
+
+        var response = await client.ExecuteMutationAsync<LoginResponse>(
+            Shared.MutationExamples.Mutations.Users.LoginUser,
+            new
+            {
+                input = new
+                {
+                    email = email,
+                    password = password
+                }
+            });
+
+        // Assert
+        Assert.True(response.HasErrors);
+        Assert.NotNull(response.Data);
+        Assert.NotNull(response.Data.LoginUser);
+        Assert.Null(response.Data.LoginUser.String);
+        Assert.NotNull(response.Errors);
+
+        var error = Assert.Single(response.Errors);
+        Assert.NotNull(error.Extensions);
+
+        var expectedError = UserErrors.InvalidCredentials();
+        Assert.Equal(expectedError.Code, error.Extensions["code"]?.ToString());
+        Assert.Equal(expectedError.Message, error.Message);
+
+        var refreshTokenCount = await DbContext.RefreshTokens.AsNoTracking().CountAsync();
+        Assert.Equal(0, refreshTokenCount);
+    }
+
+    [Fact]
     public async Task LoginUser_ReturnsInvalidCredentials_ForFailedAttemptsBelowLockoutThreshold()
     {
         // Arrange

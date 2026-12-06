@@ -24,23 +24,4 @@ public class UserValidationsTests
 
         Assert.Null(error);
     }
-
-    [Fact]
-    public void ValidateCredentials_WhenUserIsNull_ReturnsError()
-    {
-        IError? error = UserValidations.ValidateCredentials(null);
-
-        Assert.NotNull(error);
-        Assert.Equal(UserErrorCodes.InvalidCredentials, error.Code);
-    }
-
-    [Fact]
-    public void ValidateCredentials_WhenUserExists_ReturnsNull()
-    {
-        var user = new ApplicationUser { Id = 1 };
-
-        IError? error = UserValidations.ValidateCredentials(user);
-
-        Assert.Null(error);
-    }
 }
