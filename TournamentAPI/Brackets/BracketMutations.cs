@@ -33,13 +33,14 @@ public static partial class BracketMutations
 
         var userId = userClaims.GetUserId();
 
-        var tournament = await context.Tournaments
-            .Include(t => t.Participants)
-            .Include(t => t.Bracket)
-            .FirstOrDefaultAsync(t => t.Id == tournamentId, token);
+        var tournament = await TournamentGuards.LoadOwnedAsync(
+            context, resolverContext, tournamentId, userId, token,
+            q => q.Include(t => t.Participants).Include(t => t.Bracket)
+         );
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentExists(tournament, tournamentId))) return null;
-        if (resolverContext.TryReportError(TournamentValidations.ValidateIsOwner(tournament!.OwnerId, userId, tournamentId))) return null;
+        if (tournament is null)
+            return null;
+
         if (resolverContext.TryReportError(BracketMutationValidations.ValidateTournamentIsClosed(tournament))) return null;
         if (resolverContext.TryReportError(BracketMutationValidations.ValidateBracketDoesNotExist(tournament))) return null;
         if (resolverContext.TryReportError(BracketMutationValidations.ValidateEnoughParticipants(tournament.Participants.Count, tournamentId))) return null;
@@ -74,7 +75,7 @@ public static partial class BracketMutations
         ClaimsPrincipal userClaims,
         ApplicationDbContext context,
         IResolverContext resolverContext,
-        SingleEliminationBracketStrategy bracketService,
+        BracketStrategyResolver strategyResolver,
         CancellationToken token)
     {
         using var _ = resolverContext.PushEntityContext("Bracket", bracketId);
@@ -85,14 +86,18 @@ public static partial class BracketMutations
         var userId = userClaims.GetUserId();
 
         var bracket = await context.Brackets
-            .Include(b => b.Tournament)
             .Include(b => b.Matches)
             .FirstOrDefaultAsync(b => b.Id == bracketId, token);
 
         if (resolverContext.TryReportError(BracketMutationValidations.ValidateBracketExists(bracket, bracketId))) return null;
-        if (resolverContext.TryReportError(TournamentValidations.ValidateIsOwner(bracket!.Tournament.OwnerId, userId, bracket.TournamentId))) return null;
-        if (resolverContext.TryReportError(BracketMutationValidations.ValidateTournamentIsClosedForRoundUpdate(bracket.Tournament))) return null;
-        if (resolverContext.TryReportError(BracketMutationValidations.ValidateFormatSupportsRoundAdvancement(bracket.Tournament))) return null;
+
+        var tournament = await TournamentGuards.LoadOwnedAsync(context, resolverContext, bracket!.TournamentId, userId, token);
+
+        if (tournament is null)
+            return null;
+
+        if (resolverContext.TryReportError(BracketMutationValidations.ValidateTournamentIsClosedForRoundUpdate(tournament))) return null;
+        if (resolverContext.TryReportError(BracketMutationValidations.ValidateFormatSupportsRoundAdvancement(tournament))) return null;
         if (resolverContext.TryReportError(BracketMutationValidations.ValidateNextRoundNotGenerated(bracket.Matches, roundNumber, bracketId))) return null;
 
         var matchesInRound = bracket.Matches.Where(m => m.Round == roundNumber).OrderBy(m => m.Id).ToList();
@@ -104,7 +109,7 @@ public static partial class BracketMutations
 
         if (resolverContext.TryReportError(BracketMutationValidations.ValidateNotFinalRound(winners, bracketId))) return null;
 
-        var newMatches = bracketService.CreateNextRoundMatches(bracket.Id, roundNumber, winners);
+        var newMatches = strategyResolver.AdvancementFor(tournament.Format).CreateNextRoundMatches(bracket.Id, roundNumber, winners);
 
         foreach (var match in matchesInRound)
         {

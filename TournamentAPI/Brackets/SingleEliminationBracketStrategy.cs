@@ -3,7 +3,7 @@ using TournamentAPI.Tracing;
 
 namespace TournamentAPI.Brackets;
 
-public class SingleEliminationBracketStrategy(ILogger<SingleEliminationBracketStrategy> logger) : IBracketGenerationStrategy
+public class SingleEliminationBracketStrategy(ILogger<SingleEliminationBracketStrategy> logger) : IBracketGenerationStrategy, IRoundAdvancementStrategy
 {
     public TournamentFormat Format => TournamentFormat.SingleElimination;
 
