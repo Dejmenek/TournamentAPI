@@ -69,6 +69,12 @@ public class TryReportErrorTests
     }
 
     [Fact]
+    public void TryReportError_WithNullResult_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => _context.TryReportError((Result)null!));
+    }
+
+    [Fact]
     public void TryReportError_WithIError_StillReportsIt()
     {
         IError error = ErrorBuilder.New().SetMessage("m").SetCode("c").Build();

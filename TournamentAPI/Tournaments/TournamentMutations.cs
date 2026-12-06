@@ -115,7 +115,7 @@ public static partial class TournamentMutations
         if (resolverContext.TryReportError(TournamentValidations.ValidateStartDateHasMinimumLeadTime(input.StartDate, DateTime.UtcNow)))
             return null;
 
-        if (resolverContext.TryReportError(Tournament.EnsureNotSetToCompleted(input.Status)))
+        if (resolverContext.TryReportError(TournamentValidations.ValidateStatusIsNotCompleted(input.Status)))
             return null;
 
         var format = input.Format ?? TournamentFormat.SingleElimination;
@@ -133,20 +133,9 @@ public static partial class TournamentMutations
         if (resolverContext.TryReportError(TournamentValidations.ValidatePrizePlacementsSupportedByFormat(prizes, format)))
             return null;
 
-        var tournament = new Tournament
-        {
-            Name = input.Name,
-            StartDate = input.StartDate,
-            Status = input.Status,
-            OwnerId = userId,
-            MaxParticipants = input.MaxParticipants,
-            Format = format,
-            EntryFeeAmount = input.EntryFeeAmount,
-            PrizePoolStatus = PrizePoolStatusFor(prizes.Count),
-            Prizes = prizes.Select(p => new TournamentPrize { Placement = p.Placement, Amount = p.Amount }).ToList()
-        };
+        var prizePoolStatus = PrizePoolStatusFor(prizes.Count);
 
-        if (input.Status == TournamentStatus.Open && resolverContext.TryReportError(tournament.EnsureCanOpen()))
+        if (resolverContext.TryReportError(TournamentValidations.ValidatePrizePoolAllowsOpening(null, prizePoolStatus, input.Status)))
             return null;
 
         if (input.Status == TournamentStatus.Open && input.EntryFeeAmount > 0)
@@ -156,6 +145,19 @@ public static partial class TournamentMutations
             if (resolverContext.TryReportError(PaymentValidations.ValidatePayoutAccountEnabledForPaidTournament(userId, input.EntryFeeAmount, ownerPayoutStatus)))
                 return null;
         }
+
+        var tournament = new Tournament
+        {
+            Name = input.Name,
+            StartDate = input.StartDate,
+            Status = input.Status,
+            OwnerId = userId,
+            MaxParticipants = input.MaxParticipants,
+            Format = format,
+            EntryFeeAmount = input.EntryFeeAmount,
+            PrizePoolStatus = prizePoolStatus,
+            Prizes = prizes.Select(p => new TournamentPrize { Placement = p.Placement, Amount = p.Amount }).ToList()
+        };
 
         context.Tournaments.Add(tournament);
         await context.SaveChangesAsync(token);
@@ -270,31 +272,41 @@ public static partial class TournamentMutations
                 return null;
         }
 
-        var previousStatus = tournament.Status;
+        if (input.Status != null)
+        {
+            if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentIsNotCompleted(tournament)))
+                return null;
+
+            if (resolverContext.TryReportError(TournamentValidations.ValidateStatusIsNotCompleted(input.Status.Value)))
+                return null;
+
+            var bracketExists = await context.Brackets.AnyAsync(b => b.TournamentId == tournament.Id, token);
+
+            if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentCanBeReopened(tournament.Id, bracketExists, input.Status.Value, tournament.StartDate, DateTime.UtcNow)))
+                return null;
+        }
+
+        if (input.Status != null || (termsChanged && tournament.Status == TournamentStatus.Open))
+        {
+            var targetStatus = input.Status ?? tournament.Status;
+
+            if (resolverContext.TryReportError(TournamentValidations.ValidatePrizePoolAllowsOpening(tournament.Id, tournament.PrizePoolStatus, targetStatus)))
+                return null;
+
+            if (targetStatus == TournamentStatus.Open)
+            {
+                var ownerPayoutStatus = await GetPayoutAccountStatusAsync(context, tournament.OwnerId, token);
+
+                if (resolverContext.TryReportError(PaymentValidations.ValidatePayoutAccountEnabledForPaidTournament(tournament.OwnerId, tournament.EntryFeeAmount, ownerPayoutStatus)))
+                    return null;
+            }
+        }
 
         if (input.Status != null)
         {
-            await context.Entry(tournament).Reference(t => t.Bracket).LoadAsync(token);
+            var previousStatus = tournament.Status;
+            tournament.Status = input.Status.Value;
 
-            if (resolverContext.TryReportError(tournament.ChangeStatus(input.Status.Value, DateTime.UtcNow)))
-                return null;
-        }
-        else if (termsChanged && tournament.Status == TournamentStatus.Open)
-        {
-            if (resolverContext.TryReportError(tournament.EnsureCanOpen()))
-                return null;
-        }
-
-        if ((input.Status != null || termsChanged) && tournament.Status == TournamentStatus.Open)
-        {
-            var ownerPayoutStatus = await GetPayoutAccountStatusAsync(context, tournament.OwnerId, token);
-
-            if (resolverContext.TryReportError(PaymentValidations.ValidatePayoutAccountEnabledForPaidTournament(tournament.OwnerId, tournament.EntryFeeAmount, ownerPayoutStatus)))
-                return null;
-        }
-
-        if (input.Status != null)
-        {
             if (previousStatus != TournamentStatus.Open && tournament.Status == TournamentStatus.Open)
                 tournamentMetrics.TournamentOpened();
             else if (previousStatus == TournamentStatus.Open && tournament.Status != TournamentStatus.Open)

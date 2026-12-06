@@ -244,6 +244,52 @@ public class TournamentValidationsTests
         Assert.Null(error);
     }
 
+    [Fact]
+    public void ValidateTournamentCanBeReopened_WhenReopeningWithExistingBracket_ReturnsError()
+    {
+        var now = new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+
+        IError? error = TournamentValidations.ValidateTournamentCanBeReopened(
+            tournamentId: 1, bracketExists: true, newStatus: TournamentStatus.Open, startDate: now.AddDays(1), now: now);
+
+        Assert.NotNull(error);
+        Assert.Equal(TournamentErrorCodes.CannotReopenTournamentWithBracket, error.Code);
+    }
+
+    [Fact]
+    public void ValidateTournamentCanBeReopened_WhenReopeningWithoutBracket_ReturnsNull()
+    {
+        var now = new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+
+        IError? error = TournamentValidations.ValidateTournamentCanBeReopened(
+            tournamentId: 1, bracketExists: false, newStatus: TournamentStatus.Open, startDate: now.AddDays(1), now: now);
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void ValidateTournamentCanBeReopened_WhenClosingTournamentWithBracket_ReturnsNull()
+    {
+        var now = new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+
+        IError? error = TournamentValidations.ValidateTournamentCanBeReopened(
+            tournamentId: 1, bracketExists: true, newStatus: TournamentStatus.Closed, startDate: now.AddDays(-1), now: now);
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void ValidateTournamentCanBeReopened_WhenReopeningAfterStartDateHasPassed_ReturnsError()
+    {
+        var now = new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+
+        IError? error = TournamentValidations.ValidateTournamentCanBeReopened(
+            tournamentId: 1, bracketExists: false, newStatus: TournamentStatus.Open, startDate: now.AddMinutes(-1), now: now);
+
+        Assert.NotNull(error);
+        Assert.Equal(TournamentErrorCodes.CannotReopenTournamentAfterStartDate, error.Code);
+    }
+
     [Theory]
     [InlineData(TournamentStatus.Closed)]
     [InlineData(TournamentStatus.Completed)]
@@ -273,6 +319,48 @@ public class TournamentValidationsTests
         var tournament = new Tournament { Id = 1, Status = TournamentStatus.Closed, Bracket = null };
 
         IError? error = TournamentValidations.ValidateTournamentCanBeDeleted(tournament);
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void ValidateStatusIsNotCompleted_WhenCompleted_ReturnsError()
+    {
+        IError? error = TournamentValidations.ValidateStatusIsNotCompleted(TournamentStatus.Completed);
+
+        Assert.NotNull(error);
+        Assert.Equal(TournamentErrorCodes.StatusCannotBeSetManually, error.Code);
+    }
+
+    [Theory]
+    [InlineData(TournamentStatus.Open)]
+    [InlineData(TournamentStatus.Closed)]
+    public void ValidateStatusIsNotCompleted_WhenNotCompleted_ReturnsNull(TournamentStatus status)
+    {
+        IError? error = TournamentValidations.ValidateStatusIsNotCompleted(status);
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void ValidateTournamentIsNotCompleted_WhenCompleted_ReturnsError()
+    {
+        var tournament = new Tournament { Id = 1, Status = TournamentStatus.Completed };
+
+        IError? error = TournamentValidations.ValidateTournamentIsNotCompleted(tournament);
+
+        Assert.NotNull(error);
+        Assert.Equal(TournamentErrorCodes.CannotChangeCompletedStatus, error.Code);
+    }
+
+    [Theory]
+    [InlineData(TournamentStatus.Open)]
+    [InlineData(TournamentStatus.Closed)]
+    public void ValidateTournamentIsNotCompleted_WhenNotCompleted_ReturnsNull(TournamentStatus status)
+    {
+        var tournament = new Tournament { Id = 1, Status = status };
+
+        IError? error = TournamentValidations.ValidateTournamentIsNotCompleted(tournament);
 
         Assert.Null(error);
     }

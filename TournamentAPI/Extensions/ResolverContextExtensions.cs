@@ -16,6 +16,8 @@ public static class ResolverContextExtensions
 
     public static bool TryReportError(this IResolverContext resolverContext, Result result)
     {
+        ArgumentNullException.ThrowIfNull(result);
+
         if (result.IsSuccess) return false;
 
         foreach (var error in result.Error.ToGraphQLErrors())
@@ -28,6 +30,8 @@ public static class ResolverContextExtensions
 
     public static IEnumerable<IError> ToGraphQLErrors(this Error error)
     {
+        ArgumentNullException.ThrowIfNull(error);
+
         var leaves = error is ValidationError validation ? validation.Flatten() : [error];
 
         foreach (var leaf in leaves)
