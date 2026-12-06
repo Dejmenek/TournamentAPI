@@ -1882,7 +1882,7 @@ public class TournamentMutationTests : BaseIntegrationTest
         Assert.True(error.Extensions.ContainsKey("code"));
         Assert.NotNull(error.Message);
 
-        var expectedError = TournamentErrors.TournamentStatusCannotBeSetManually();
+        var expectedError = TournamentErrors.StatusCannotBeSetManually();
         Assert.Equal(expectedError.Code, error.Extensions["code"]?.ToString());
         Assert.Equal(expectedError.Message, error.Message);
 
@@ -1941,7 +1941,7 @@ public class TournamentMutationTests : BaseIntegrationTest
         Assert.True(error.Extensions.ContainsKey("code"));
         Assert.NotNull(error.Message);
 
-        var expectedError = TournamentErrors.TournamentStatusCannotBeSetManually();
+        var expectedError = TournamentErrors.StatusCannotBeSetManually();
         Assert.Equal(expectedError.Code, error.Extensions["code"]?.ToString());
         Assert.Equal(expectedError.Message, error.Message);
 

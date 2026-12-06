@@ -1,3 +1,6 @@
+using TournamentAPI.Common;
+using TournamentAPI.Tournaments;
+
 namespace TournamentAPI.Data.Models;
 
 public class Tournament : ISoftDeletable
@@ -52,4 +55,64 @@ public class Tournament : ISoftDeletable
             SlotNumber = Participants.Count + 1
         });
     }
+
+    [GraphQLIgnore]
+    public static PrizePoolStatus PrizePoolStatusFor(int prizeCount)
+        => prizeCount > 0 ? PrizePoolStatus.Unfunded : PrizePoolStatus.NotRequired;
+
+    [GraphQLIgnore]
+    public IReadOnlyList<TournamentPrize> ReplacePrizes(IReadOnlyList<PrizeInput> prizes)
+    {
+        var removed = Prizes.Where(e => prizes.All(p => p.Placement != e.Placement)).ToList();
+
+        foreach (var prize in prizes)
+        {
+            var existing = Prizes.FirstOrDefault(e => e.Placement == prize.Placement);
+            if (existing is null)
+                Prizes.Add(new TournamentPrize { Placement = prize.Placement, Amount = prize.Amount });
+            else
+                existing.Amount = prize.Amount;
+        }
+
+        return removed;
+    }
+
+    [GraphQLIgnore]
+    public Result ChangeStatus(TournamentStatus target, DateTime now)
+    {
+        if (Status == TournamentStatus.Completed)
+            return Result.Failure(TournamentErrors.CannotChangeCompletedTournamentStatus(Id));
+
+        var notCompleted = EnsureNotSetToCompleted(target);
+        if (notCompleted.IsFailure)
+            return notCompleted;
+
+        if (target == TournamentStatus.Open)
+        {
+            if (Bracket is not null)
+                return Result.Failure(TournamentErrors.CannotReopenTournamentWithBracket(Id));
+
+            if (StartDate <= now)
+                return Result.Failure(TournamentErrors.CannotReopenTournamentAfterStartDate(Id));
+
+            var gate = EnsureCanOpen();
+            if (gate.IsFailure)
+                return gate;
+        }
+
+        Status = target;
+        return Result.Success();
+    }
+
+    [GraphQLIgnore]
+    public static Result EnsureNotSetToCompleted(TournamentStatus target)
+        => target == TournamentStatus.Completed
+            ? Result.Failure(TournamentErrors.StatusCannotBeSetManually())
+            : Result.Success();
+
+    [GraphQLIgnore]
+    public Result EnsureCanOpen()
+        => PrizePoolStatus is PrizePoolStatus.NotRequired or PrizePoolStatus.Funded
+            ? Result.Success()
+            : Result.Failure(TournamentErrors.PrizePoolNotFunded(Id == 0 ? (int?)null : Id));
 }
