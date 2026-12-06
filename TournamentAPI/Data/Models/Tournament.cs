@@ -57,6 +57,27 @@ public class Tournament : ISoftDeletable
     }
 
     [GraphQLIgnore]
+    public static PrizePoolStatus PrizePoolStatusFor(int prizeCount)
+        => prizeCount > 0 ? PrizePoolStatus.Unfunded : PrizePoolStatus.NotRequired;
+
+    [GraphQLIgnore]
+    public IReadOnlyList<TournamentPrize> ReplacePrizes(IReadOnlyList<PrizeInput> prizes)
+    {
+        var removed = Prizes.Where(e => prizes.All(p => p.Placement != e.Placement)).ToList();
+
+        foreach (var prize in prizes)
+        {
+            var existing = Prizes.FirstOrDefault(e => e.Placement == prize.Placement);
+            if (existing is null)
+                Prizes.Add(new TournamentPrize { Placement = prize.Placement, Amount = prize.Amount });
+            else
+                existing.Amount = prize.Amount;
+        }
+
+        return removed;
+    }
+
+    [GraphQLIgnore]
     public Result ChangeStatus(TournamentStatus target, DateTime now)
     {
         if (Status == TournamentStatus.Completed)

@@ -176,4 +176,39 @@ public class TournamentTests
         Assert.True(result.IsFailure);
         Assert.False(result.Error.Extensions.ContainsKey("TournamentId"));
     }
+
+    [Theory]
+    [InlineData(0, PrizePoolStatus.NotRequired)]
+    [InlineData(1, PrizePoolStatus.Unfunded)]
+    [InlineData(3, PrizePoolStatus.Unfunded)]
+    public void PrizePoolStatusFor_ReturnsStatusForPrizeCount(int prizeCount, PrizePoolStatus expected)
+    {
+        Assert.Equal(expected, Tournament.PrizePoolStatusFor(prizeCount));
+    }
+
+    [Fact]
+    public void ReplacePrizes_UpdatesKeptAddsNewAndReturnsDropped()
+    {
+        var tournament = NewTournament();
+        tournament.Prizes.Add(new TournamentPrize { Placement = 1, Amount = 100 });
+        tournament.Prizes.Add(new TournamentPrize { Placement = 2, Amount = 50 });
+
+        var removed = tournament.ReplacePrizes([new PrizeInput(1, 200), new PrizeInput(3, 25)]);
+
+        Assert.Equal([2], removed.Select(p => p.Placement));
+        Assert.Equal(200, tournament.Prizes.Single(p => p.Placement == 1).Amount);
+        Assert.Equal(25, tournament.Prizes.Single(p => p.Placement == 3).Amount);
+    }
+
+    [Fact]
+    public void ReplacePrizes_WhenGivenEmptyList_ReturnsAllExistingPrizes()
+    {
+        var tournament = NewTournament();
+        tournament.Prizes.Add(new TournamentPrize { Placement = 1, Amount = 100 });
+        tournament.Prizes.Add(new TournamentPrize { Placement = 2, Amount = 50 });
+
+        var removed = tournament.ReplacePrizes([]);
+
+        Assert.Equal([1, 2], removed.Select(p => p.Placement).Order());
+    }
 }
