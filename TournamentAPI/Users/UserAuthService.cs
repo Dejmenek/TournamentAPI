@@ -172,17 +172,12 @@ public class UserAuthService(
         return (refreshToken, created.Raw);
     }
 
-    private async Task RevokeAllActiveTokensAsync(int userId, CancellationToken token)
+    private Task<int> RevokeAllActiveTokensAsync(int userId, CancellationToken token)
     {
-        var activeTokens = await context.RefreshTokens
+        DateTime? revokedAt = DateTime.UtcNow;
+
+        return context.RefreshTokens
             .Where(t => t.UserId == userId && t.Revoked == null)
-            .ToListAsync(token);
-
-        foreach (var activeToken in activeTokens)
-        {
-            activeToken.Revoked = DateTime.UtcNow;
-        }
-
-        await context.SaveChangesAsync(token);
+            .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.Revoked, revokedAt), token);
     }
 }
