@@ -7,7 +7,6 @@ using TournamentAPI.Data;
 using TournamentAPI.Data.Models;
 using TournamentAPI.Extensions;
 using TournamentAPI.Metrics;
-using TournamentAPI.Services;
 
 namespace TournamentAPI.Users;
 
@@ -66,11 +65,10 @@ public static partial class UserMutations
     [Authorize]
     public static async Task<bool?> LogoutUser(
         SignInManager<ApplicationUser> signInManager,
-        ApplicationDbContext context,
         IResolverContext resolverContext,
         IHttpContextAccessor httpContextAccessor,
-        JwtService jwtService
-    )
+        UserAuthService userAuthService,
+        CancellationToken token)
     {
         await signInManager.SignOutAsync();
         if (httpContextAccessor.HttpContext == null)
@@ -80,35 +78,12 @@ public static partial class UserMutations
         }
 
         var rawCookieToken = httpContextAccessor.HttpContext.Request.Cookies["refreshToken"];
-        var hashedCookieToken = jwtService.HashRefreshToken(rawCookieToken ?? string.Empty);
+        var outcome = await userAuthService.LogoutAsync(rawCookieToken, token);
 
-        var existingToken = await context.RefreshTokens
-            .FirstOrDefaultAsync(r => r.Token == hashedCookieToken);
+        using var _ = PushUserContext(resolverContext, outcome.UserId);
 
-        if (existingToken is null || !existingToken.IsActive)
-        {
-            resolverContext.ReportError(UserErrors.RefreshTokenInvalid());
+        if (resolverContext.TryReportError(outcome.Result))
             return null;
-        }
-
-        using var _ = resolverContext.PushEntityContext("User", existingToken.UserId);
-
-        existingToken.Revoked = DateTime.UtcNow;
-
-        try
-        {
-            await context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            await context.Entry(existingToken).ReloadAsync();
-
-            if (existingToken.IsActive)
-            {
-                resolverContext.ReportError(UserErrors.RefreshTokenConflict());
-                return null;
-            }
-        }
 
         httpContextAccessor.HttpContext.Response.ClearRefreshTokenCookie();
 
@@ -117,56 +92,17 @@ public static partial class UserMutations
 
     public static async Task<string?> LoginUser(
         LoginUserInput input,
-        UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager,
-        ApplicationDbContext context,
         IHttpContextAccessor httpContextAccessor,
         IResolverContext resolverContext,
-        JwtService jwtService,
-        ILoggerFactory loggerFactory,
-        UserMetrics userMetrics)
+        UserAuthService userAuthService,
+        CancellationToken token)
     {
-        var logger = loggerFactory.CreateLogger(typeof(UserMutations).FullName!);
+        var outcome = await userAuthService.CheckCredentialsAsync(input.Email, input.Password);
 
-        var user = await userManager.FindByEmailAsync(input.Email);
+        using var _ = PushUserContext(resolverContext, outcome.UserId);
 
-        if (resolverContext.TryReportError(UserValidations.ValidateCredentials(user)))
-        {
-            userMetrics.LoginFailed();
-            logger.LogWarning("Login failed: no account found for the given email");
+        if (resolverContext.TryReportError(outcome.Result))
             return null;
-        }
-
-        using var _ = resolverContext.PushEntityContext("User", user!.Id);
-
-        var canSignIn = await signInManager.CheckPasswordSignInAsync(user!, input.Password, true);
-
-        if (canSignIn.IsLockedOut)
-        {
-            userMetrics.LoginFailed();
-            logger.LogWarning("Login failed: account {UserId} is locked out", user.Id);
-            resolverContext.ReportError(UserErrors.AccountLockedOut);
-            return null;
-        }
-
-        if (!canSignIn.Succeeded)
-        {
-            userMetrics.LoginFailed();
-            logger.LogWarning("Login failed: invalid credentials for account {UserId}", user.Id);
-            resolverContext.ReportError(UserErrors.InvalidCredentials());
-            return null;
-        }
-
-        var accessToken = jwtService.CreateToken(user);
-        var refreshTokenResult = jwtService.CreateRefreshToken();
-        var refreshToken = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            UserId = user.Id,
-            Token = refreshTokenResult.Hashed,
-            Created = DateTime.UtcNow,
-            Expires = DateTime.UtcNow.AddDays(7),
-        };
 
         if (httpContextAccessor.HttpContext == null)
         {
@@ -174,27 +110,20 @@ public static partial class UserMutations
             return null;
         }
 
-        context.RefreshTokens.Add(refreshToken);
-        await context.SaveChangesAsync();
+        var tokens = await userAuthService.IssueLoginTokensAsync(outcome.Result.Value, token);
 
-        userMetrics.LoginSucceeded();
+        httpContextAccessor.HttpContext.Response.AppendRefreshTokenCookie(tokens.RawRefreshToken, tokens.RefreshTokenExpires);
 
-        httpContextAccessor.HttpContext.Response.AppendRefreshTokenCookie(refreshTokenResult.Raw, refreshToken.Expires);
-
-        return accessToken;
+        return tokens.AccessToken;
     }
 
     public static async Task<string?> RefreshToken(
-        JwtService jwtService,
-        ApplicationDbContext context,
         IResolverContext resolverContext,
         IHttpContextAccessor httpContextAccessor,
-        ILoggerFactory loggerFactory,
-        UserMetrics userMetrics
-    )
+        UserAuthService userAuthService,
+        UserMetrics userMetrics,
+        CancellationToken token)
     {
-        var logger = loggerFactory.CreateLogger(typeof(UserMutations).FullName!);
-
         if (httpContextAccessor.HttpContext == null)
         {
             userMetrics.RefreshTokenFailed("missing_cookie");
@@ -203,88 +132,19 @@ public static partial class UserMutations
         }
 
         var rawCookieToken = httpContextAccessor.HttpContext.Request.Cookies["refreshToken"];
-        var hashedCookieToken = jwtService.HashRefreshToken(rawCookieToken ?? string.Empty);
+        var outcome = await userAuthService.RefreshAsync(rawCookieToken, token);
 
-        var existingToken = await context.RefreshTokens
-            .FirstOrDefaultAsync(r => r.Token == hashedCookieToken);
+        using var _ = PushUserContext(resolverContext, outcome.UserId);
 
-        if (existingToken is null)
-        {
-            userMetrics.RefreshTokenFailed("not_found");
-            resolverContext.ReportError(UserErrors.RefreshTokenInvalid());
+        if (resolverContext.TryReportError(outcome.Result))
             return null;
-        }
 
-        using var _ = resolverContext.PushEntityContext("User", existingToken.UserId);
+        var tokens = outcome.Result.Value;
+        httpContextAccessor.HttpContext.Response.AppendRefreshTokenCookie(tokens.RawRefreshToken, tokens.RefreshTokenExpires);
 
-        if (!existingToken.IsActive)
-        {
-            if (existingToken.Revoked is not null)
-            {
-                await RevokeAllActiveTokensAsync(context, existingToken.UserId);
-                userMetrics.RefreshTokenFailed("reused");
-                logger.LogWarning(
-                    "Refresh token theft detected for user {UserId}: a revoked token was reused, all active tokens have been revoked",
-                    existingToken.UserId);
-                resolverContext.ReportError(UserErrors.RefreshTokenReused());
-                return null;
-            }
-
-            userMetrics.RefreshTokenFailed("expired");
-            resolverContext.ReportError(UserErrors.RefreshTokenExpired());
-            return null;
-        }
-
-        var user = await context.Users.FirstOrDefaultAsync(u => u.Id == existingToken.UserId);
-        if (user is null)
-        {
-            userMetrics.RefreshTokenFailed("user_not_found");
-            resolverContext.ReportError(UserErrors.UserNotFound(existingToken.UserId));
-            return null;
-        }
-
-        var newRefreshToken = jwtService.CreateRefreshToken();
-        var refreshExpiresAt = DateTime.UtcNow.AddDays(7);
-
-        existingToken.Revoked = DateTime.UtcNow;
-        existingToken.ReplacedByToken = newRefreshToken.Hashed;
-
-        context.RefreshTokens.Add(new RefreshToken
-        {
-            Token = newRefreshToken.Hashed,
-            UserId = user.Id,
-            Created = DateTime.UtcNow,
-            Expires = refreshExpiresAt
-        });
-
-        try
-        {
-            await context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            userMetrics.RefreshTokenFailed("conflict");
-            resolverContext.ReportError(UserErrors.RefreshTokenConflict());
-            return null;
-        }
-
-        string accessToken = jwtService.CreateToken(user);
-        httpContextAccessor.HttpContext.Response.AppendRefreshTokenCookie(newRefreshToken.Raw, refreshExpiresAt);
-
-        return accessToken;
+        return tokens.AccessToken;
     }
 
-    private static async Task RevokeAllActiveTokensAsync(ApplicationDbContext context, int userId)
-    {
-        var activeTokens = await context.RefreshTokens
-            .Where(t => t.UserId == userId && t.Revoked == null)
-            .ToListAsync();
-
-        foreach (var token in activeTokens)
-        {
-            token.Revoked = DateTime.UtcNow;
-        }
-
-        await context.SaveChangesAsync();
-    }
+    private static IDisposable? PushUserContext(IResolverContext resolverContext, int? userId)
+        => userId is int id ? resolverContext.PushEntityContext("User", id) : null;
 }

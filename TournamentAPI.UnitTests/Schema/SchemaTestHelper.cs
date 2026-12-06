@@ -54,6 +54,7 @@ internal static class SchemaTestHelper
         services.AddScoped<ParticipantsService>();
         services.AddScoped<TournamentLookupService>();
         services.AddScoped<UserTournamentsService>();
+        services.AddScoped<UserAuthService>();
         services.AddScoped<JwtService>();
         services.AddApplicationOptions();
         services.AddApplicationDatabase();
