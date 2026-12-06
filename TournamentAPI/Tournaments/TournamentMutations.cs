@@ -28,12 +28,9 @@ public static partial class TournamentMutations
 
         var userId = userClaims.GetUserId();
 
-        var tournament = await context.Tournaments
-            .Include(t => t.Participants)
-            .FirstOrDefaultAsync(t => t.Id == tournamentId, token);
-
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentExists(tournament, tournamentId)))
-            return null;
+        var tournament = await TournamentGuards.LoadAsync(
+            context, resolverContext, tournamentId, token,
+            q => q.Include(t => t.Participants));
 
         if (tournament is null)
             return null;
@@ -186,17 +183,11 @@ public static partial class TournamentMutations
 
         var userId = userClaims.GetUserId();
 
-        var tournament = await context.Tournaments
-            .Include(t => t.Prizes)
-            .FirstOrDefaultAsync(t => t.Id == input.TournamentId, token);
-
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentExists(tournament, input.TournamentId)))
-            return null;
+        var tournament = await TournamentGuards.LoadOwnedAsync(
+            context, resolverContext, input.TournamentId, userId, token,
+            q => q.Include(t => t.Prizes));
 
         if (tournament is null)
-            return null;
-
-        if (resolverContext.TryReportError(TournamentValidations.ValidateIsOwner(tournament.OwnerId, userId, input.TournamentId)))
             return null;
 
         var termsChanged = input.EntryFeeAmount != null || input.Prizes != null;
@@ -384,22 +375,20 @@ public static partial class TournamentMutations
 
         var userId = userClaims.GetUserId();
 
-        var tournament = await context.Tournaments
-            .Include(t => t.Bracket)
-                .ThenInclude(b => b.Matches)
-            .Include(t => t.Participants)
-            .FirstOrDefaultAsync(t => t.Id == tournamentId, token);
+        var tournament = await TournamentGuards.LoadOwnedAsync(
+            context, resolverContext, tournamentId, userId, token,
+            q => q
+                .Include(t => t.Bracket)
+                    .ThenInclude(b => b!.Matches)
+                .Include(t => t.Participants));
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentExists(tournament, tournamentId)))
-            return null;
-
-        if (resolverContext.TryReportError(TournamentValidations.ValidateIsOwner(tournament!.OwnerId, userId, tournamentId)))
+        if (tournament is null)
             return null;
 
         if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentCanBeDeleted(tournament)))
             return null;
 
-        var wasOpen = tournament!.Status == TournamentStatus.Open;
+        var wasOpen = tournament.Status == TournamentStatus.Open;
 
         context.Tournaments.Remove(tournament);
 
@@ -426,16 +415,17 @@ public static partial class TournamentMutations
 
         var userId = userClaims.GetUserId();
 
-        var tournament = await context.Tournaments
-            .Include(t => t.Bracket)
-                .ThenInclude(b => b!.Matches)
-            .Include(t => t.Participants)
-            .FirstOrDefaultAsync(t => t.Id == input.TournamentId, token);
+        var tournament = await TournamentGuards.LoadAsync(
+            context, resolverContext, input.TournamentId, token,
+            q => q
+                .Include(t => t.Bracket)
+                    .ThenInclude(b => b!.Matches)
+                .Include(t => t.Participants));
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentExists(tournament, input.TournamentId)))
+        if (tournament is null)
             return null;
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateCanWithdrawParticipant(tournament!.OwnerId, userId, input.ParticipantId, input.TournamentId)))
+        if (resolverContext.TryReportError(TournamentValidations.ValidateCanWithdrawParticipant(tournament.OwnerId, userId, input.ParticipantId, input.TournamentId)))
             return null;
 
         if (resolverContext.TryReportError(TournamentValidations.ValidateFormatSupportsWithdrawal(tournament)))
