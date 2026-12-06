@@ -87,4 +87,28 @@ public class TournamentAutoCloseJobTests : BaseIntegrationTest
 
         Assert.Equal(statusesBefore, statusesAfter);
     }
+
+    [Fact]
+    public async Task RunAsync_LeavesClosedTournamentsUntouched_EvenPastStartDate()
+    {
+        // Arrange
+        var closedTournamentId = 1;
+
+        var tournament = await DbContext.Tournaments.FirstAsync(t => t.Id == closedTournamentId);
+        tournament.Status = TournamentStatus.Closed;
+        tournament.StartDate = DateTime.UtcNow.AddMinutes(-10);
+        await DbContext.SaveChangesAsync();
+
+        using var scope = Factory.Services.CreateScope();
+        var job = scope.ServiceProvider.GetRequiredService<TournamentAutoCloseJob>();
+
+        // Act
+        await job.RunAsync(CancellationToken.None);
+
+        // Assert
+        var tournamentAfter = await DbContext.Tournaments
+            .AsNoTracking()
+            .FirstAsync(t => t.Id == closedTournamentId);
+        Assert.Equal(TournamentStatus.Closed, tournamentAfter.Status);
+    }
 }
