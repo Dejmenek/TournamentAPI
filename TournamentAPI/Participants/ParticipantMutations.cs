@@ -31,17 +31,12 @@ public static partial class ParticipantMutations
 
         var userId = userClaims.GetUserId();
 
-        var tournament = await context.Tournaments
-        .Include(t => t.Participants)
-        .FirstOrDefaultAsync(t => t.Id == input.TournamentId, token);
-
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentExists(tournament, input.TournamentId)))
-            return null;
+        var tournament = await TournamentGuards.LoadOwnedAsync(
+            context, resolverContext, input.TournamentId, userId, token,
+            q => q.Include(t => t.Participants)
+        );
 
         if (tournament is null)
-            return null;
-
-        if (resolverContext.TryReportError(TournamentValidations.ValidateIsOwner(tournament.OwnerId, userId, input.TournamentId)))
             return null;
 
         if (resolverContext.TryReportError(PaymentValidations.ValidateTournamentDoesNotRequireCheckout(tournament.Id, tournament.EntryFeeAmount)))
@@ -61,14 +56,7 @@ public static partial class ParticipantMutations
         if (resolverContext.TryReportError(TournamentValidations.ValidateUserNotAlreadyParticipant(tournament, input.UserId)))
             return null;
 
-        var participant = new TournamentParticipant
-        {
-            TournamentId = input.TournamentId,
-            ParticipantId = input.UserId,
-            SlotNumber = tournament.Participants.Count + 1
-        };
-
-        context.TournamentParticipants.Add(participant);
+        tournament.Enroll(input.UserId);
 
         try
         {
