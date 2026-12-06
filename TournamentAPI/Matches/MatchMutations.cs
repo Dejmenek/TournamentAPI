@@ -31,23 +31,14 @@ public static partial class MatchMutations
     {
         var userId = userClaims.GetUserId();
 
-        var match = await context.Matches
-            .Include(m => m.Bracket)
-                .ThenInclude(b => b.Tournament)
-            .FirstOrDefaultAsync(m => m.Id == matchId, token);
-
-        if (resolverContext.TryReportError(MatchValidations.ValidateMatchExists(match, matchId)))
-            return null;
-
         using var _ = resolverContext.PushEntityContext("Match", matchId);
 
-        var tournament = match!.Bracket.Tournament;
+        var match = await LoadOwnedMatchInClosedTournamentAsync(matchId, userId, resolverContext, context, token);
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateIsOwner(tournament.OwnerId, userId, tournament.Id)))
+        if (match is null)
             return null;
 
-        if (resolverContext.TryReportError(MatchValidations.ValidateTournamentIsClosed(tournament)))
-            return null;
+        var tournament = match.Bracket.Tournament;
 
         if (resolverContext.TryReportError(MatchValidations.ValidateMatchNotPlayed(match)))
             return null;
@@ -120,23 +111,14 @@ public static partial class MatchMutations
 
         var userId = userClaims.GetUserId();
 
-        var match = await context.Matches
-            .Include(m => m.Bracket)
-                .ThenInclude(b => b.Tournament)
-            .FirstOrDefaultAsync(m => m.Id == matchId, token);
-
-        if (resolverContext.TryReportError(MatchValidations.ValidateMatchExists(match, matchId)))
-            return null;
-
         using var _ = resolverContext.PushEntityContext("Match", matchId);
 
-        var tournament = match!.Bracket.Tournament;
+        var match = await LoadOwnedMatchInClosedTournamentAsync(matchId, userId, resolverContext, context, token);
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateIsOwner(tournament.OwnerId, userId, tournament.Id)))
+        if (match is null)
             return null;
 
-        if (resolverContext.TryReportError(MatchValidations.ValidateTournamentIsClosed(tournament)))
-            return null;
+        var tournament = match.Bracket.Tournament;
 
         if (resolverContext.TryReportError(MatchValidations.ValidateMatchNotScheduled(match)))
             return null;
@@ -207,5 +189,31 @@ public static partial class MatchMutations
             resolverContext.ReportError(MatchErrors.MatchCorrectionFailed(matchId));
             return null;
         }
+    }
+
+    private static async Task<Match?> LoadOwnedMatchInClosedTournamentAsync(
+        int matchId,
+        int userId,
+        IResolverContext resolverContext,
+        ApplicationDbContext context,
+        CancellationToken token)
+    {
+        var match = await context.Matches
+            .Include(m => m.Bracket)
+                .ThenInclude(b => b.Tournament)
+            .FirstOrDefaultAsync(m => m.Id == matchId, token);
+
+        if (resolverContext.TryReportError(MatchValidations.ValidateMatchExists(match, matchId)))
+            return null;
+
+        var tournament = match!.Bracket.Tournament;
+
+        if (resolverContext.TryReportError(TournamentValidations.ValidateIsOwner(tournament.OwnerId, userId, tournament.Id)))
+            return null;
+
+        if (resolverContext.TryReportError(MatchValidations.ValidateTournamentIsClosed(tournament)))
+            return null;
+
+        return match;
     }
 }
