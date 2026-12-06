@@ -41,4 +41,15 @@ public class Tournament : ISoftDeletable
 
     [GraphQLIgnore]
     public bool IsActive(DateTime utcNow) => Status == TournamentStatus.Open && StartDate > utcNow;
+
+    [GraphQLIgnore]
+    public void Enroll(int userId)
+    {
+        Participants.Add(new()
+        {
+            TournamentId = Id,
+            ParticipantId = userId,
+            SlotNumber = Participants.Count + 1
+        });
+    }
 }
