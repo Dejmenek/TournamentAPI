@@ -38,26 +38,6 @@ public static class TournamentValidations
             ? TournamentErrors.CannotDeleteTournamentWithBracket(tournament.Id)
             : null;
 
-    public static IError? ValidateStatusIsNotCompleted(TournamentStatus requestedStatus)
-        => requestedStatus == TournamentStatus.Completed ? TournamentErrors.TournamentStatusCannotBeSetManually() : null;
-
-    public static IError? ValidateTournamentIsNotCompleted(Tournament tournament)
-        => tournament.Status == TournamentStatus.Completed ? TournamentErrors.CannotChangeCompletedTournamentStatus(tournament.Id) : null;
-
-    public static IError? ValidateTournamentCanBeReopened(int tournamentId, bool bracketExists, TournamentStatus newStatus, DateTime startDate, DateTime now)
-    {
-        if (newStatus != TournamentStatus.Open)
-            return null;
-
-        if (bracketExists)
-            return TournamentErrors.CannotReopenTournamentWithBracket(tournamentId);
-
-        if (startDate <= now)
-            return TournamentErrors.CannotReopenTournamentAfterStartDate(tournamentId);
-
-        return null;
-    }
-
     public static IError? ValidateCanWithdrawParticipant(int ownerId, int callerId, int participantId, int tournamentId)
         => callerId == ownerId || callerId == participantId ? null : TournamentErrors.NotAuthorizedForWithdrawal(callerId, tournamentId, participantId);
 
@@ -99,8 +79,4 @@ public static class TournamentValidations
             ? null
             : TournamentErrors.PaidTermsLocked(tournamentId);
 
-    public static IError? ValidatePrizePoolAllowsOpening(int? tournamentId, PrizePoolStatus prizePoolStatus, TournamentStatus newStatus)
-        => newStatus == TournamentStatus.Open && prizePoolStatus is not (PrizePoolStatus.NotRequired or PrizePoolStatus.Funded)
-            ? TournamentErrors.PrizePoolNotFunded(tournamentId)
-            : null;
 }
