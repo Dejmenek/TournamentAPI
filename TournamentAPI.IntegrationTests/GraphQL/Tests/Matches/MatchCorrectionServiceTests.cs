@@ -45,7 +45,7 @@ public class MatchCorrectionServiceTests : BaseIntegrationTest
             CancellationToken.None));
 
         // Assert
-        Assert.Contains($"Match {matchId} has no winner", exception.Message);
+        Assert.Contains("Match 5 can't take a new participant", exception.Message);
 
         var downstreamAfter = await DbContext.Matches.AsNoTracking().FirstAsync(m => m.Id == 5);
         Assert.Equal(downstreamBefore.Player1Id, downstreamAfter.Player1Id);

@@ -193,4 +193,98 @@ public class MatchTests
         Assert.Equal(MatchStatus.Scheduled, match.Status);
         Assert.Null(match.WinnerId);
     }
+
+    [Fact]
+    public void ReplaceParticipant_WhenPreviousIsPlayer1_ReplacesPlayer1()
+    {
+        var match = NewMatch();
+
+        match.ReplaceParticipant(9, 2);
+
+        Assert.Equal(9, match.Player1Id);
+        Assert.Equal(3, match.Player2Id);
+    }
+
+    [Fact]
+    public void ReplaceParticipant_WhenPreviousIsPlayer2_ReplacesPlayer2()
+    {
+        var match = NewMatch();
+
+        match.ReplaceParticipant(9, 3);
+
+        Assert.Equal(2, match.Player1Id);
+        Assert.Equal(9, match.Player2Id);
+    }
+
+    [Fact]
+    public void ReplaceParticipant_WhenPreviousIsNotInTheMatch_ThrowsDomainExceptionAndLeavesMatchUnchanged()
+    {
+        var match = NewMatch();
+
+        Assert.Throws<DomainException>(() => match.ReplaceParticipant(9, 99));
+
+        Assert.Equal(2, match.Player1Id);
+        Assert.Equal(3, match.Player2Id);
+    }
+
+    [Theory]
+    [InlineData(null, 2)]
+    [InlineData(9, null)]
+    public void ReplaceParticipant_WhenNewOrPreviousParticipantIsMissing_ThrowsDomainExceptionAndLeavesMatchUnchanged(int? newId, int? previousId)
+    {
+        var match = NewMatch();
+
+        Assert.Throws<DomainException>(() => match.ReplaceParticipant(newId, previousId));
+
+        Assert.Equal(2, match.Player1Id);
+        Assert.Equal(3, match.Player2Id);
+    }
+
+    [Theory]
+    [InlineData(MatchStatus.Played)]
+    [InlineData(MatchStatus.Drawn)]
+    [InlineData(MatchStatus.NeedsReplay)]
+    public void MarkNeedsReplay_WhenMatchHasAResult_SetsNeedsReplay(MatchStatus status)
+    {
+        var match = NewMatch(status);
+
+        match.MarkNeedsReplay();
+
+        Assert.Equal(MatchStatus.NeedsReplay, match.Status);
+    }
+
+    [Fact]
+    public void MarkNeedsReplay_WhenMatchIsScheduled_ThrowsDomainExceptionAndLeavesMatchUnchanged()
+    {
+        var match = NewMatch();
+
+        Assert.Throws<DomainException>(() => match.MarkNeedsReplay());
+
+        Assert.Equal(MatchStatus.Scheduled, match.Status);
+    }
+
+    [Fact]
+    public void AdvanceBye_WhenThereIsNoSecondParticipant_MakesPlayer1TheWinner()
+    {
+        var match = NewMatch();
+        match.Player2Id = null;
+
+        match.AdvanceBye();
+
+        Assert.Equal(MatchStatus.Played, match.Status);
+        Assert.Equal(2, match.WinnerId);
+        Assert.Equal(0, match.Player1Score);
+        Assert.Equal(0, match.Player2Score);
+    }
+
+    [Fact]
+    public void AdvanceBye_WhenMatchHasTwoParticipants_ThrowsDomainExceptionAndLeavesMatchUnchanged()
+    {
+        var match = NewMatch();
+
+        Assert.Throws<DomainException>(() => match.AdvanceBye());
+
+        Assert.Equal(MatchStatus.Scheduled, match.Status);
+        Assert.Null(match.WinnerId);
+    }
 }

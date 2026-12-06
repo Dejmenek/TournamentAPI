@@ -2,6 +2,19 @@
 
 Domain terms used across TournamentAPI. Use these words in code, tests, issues and ADRs.
 
+## Matches
+
+**Forfeit**
+The opponent of a withdrawn participant wins a scheduled match by default. The scores stay 0–0.
+
+**Correction**
+Changing the recorded result of a match that was already played. Every correction is audited, and in
+single elimination a correction that changes the winner can cascade into later rounds.
+
+**Replay**
+A later-round match marked `NeedsReplay` because a correction changed one of its participants. It is
+played again through `Play`.
+
 ## Paid tournaments
 
 **Entry**

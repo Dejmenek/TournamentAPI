@@ -139,18 +139,11 @@ public class MatchCorrectionService(
 
             var previousDownstream = MatchSnapshot.From(downstream);
 
-            if (upstreamMatch.WinnerId is not { } newParticipantId)
-                throw new DomainException($"Match {upstreamMatch.Id} has no winner, so its result can't be cascaded to match {downstream.Id}.");
-
-            if (downstream.Player1Id == upstreamPreviousWinnerId)
-                downstream.Player1Id = newParticipantId;
-            else if (downstream.Player2Id == upstreamPreviousWinnerId)
-                downstream.Player2Id = newParticipantId;
+            downstream.ReplaceParticipant(upstreamMatch.WinnerId, upstreamPreviousWinnerId);
 
             if (downstream.Player2Id is null)
             {
-                downstream.WinnerId = downstream.Player1Id;
-                downstream.Status = MatchStatus.Played;
+                downstream.AdvanceBye();
 
                 context.MatchCorrectionAudits.Add(BuildAuditRow(
                     downstream,
@@ -174,7 +167,7 @@ public class MatchCorrectionService(
                 return downstream;
             }
 
-            downstream.Status = MatchStatus.NeedsReplay;
+            downstream.MarkNeedsReplay();
             matchMetrics.MatchNeedsReplay();
 
             context.MatchCorrectionAudits.Add(BuildAuditRow(
