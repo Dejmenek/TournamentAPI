@@ -101,8 +101,13 @@ We use the hybrid for rule placement, and a `Result` plus a domain exception for
   of the entity. `Tournament.ChangeStatus(target, now)` holds the status model: the reopen rules,
   "completed can't be set by hand" and the prize-pool gating. `UpdateTournament` uses it.
   `Tournament.Enroll(userId)` builds the entry and its slot number.
-  `TournamentAutoCloseJob` stays on `ExecuteUpdateAsync` as the one documented bypass, because a
+  `TournamentAutoCloseJob` stays on `ExecuteUpdateAsync` as a documented bypass, because a
   single bulk UPDATE is the point of the job. A test checks that it only moves `Open` to `Closed`.
+  The second documented bypass is the refresh-token reuse response in `UserAuthService`, which
+  revokes every active token of the user with one `ExecuteUpdateAsync`. Loading and saving the
+  tokens one by one could hit a concurrency conflict with a rotation or logout running at the
+  same time, and the bulk UPDATE also revokes a token that such a rotation has just committed.
+  `RefreshToken` has no domain methods, so no rule is skipped.
   The guarantee that an entity can't be left invalid therefore covers every change that goes
   through the entity. `CreateTournament` uses the same `Tournament.EnsureNotSetToCompleted` and
   `EnsureCanOpen` methods, so each rule has one definition for create and update.
@@ -171,7 +176,7 @@ The refactor goes module by module:
 | 2 | Tournaments | `TournamentGuards`, split `UpdateTournament`, `Tournament.ChangeStatus`, one `PrizePoolStatusFor` and `ReplacePrizes` on the entity, use `Match.Forfeit` in `WithdrawParticipant`, auto-close job test, other tournament rules as domain methods taking `now` where they fit |
 | 3 | Participants | `Tournament.Enroll`, shared `DbUpdateException` mapping in `ParticipantsService`, used by `JoinTournament` and `AddParticipant` |
 | 4 | Brackets | Use `TournamentGuards` and `BracketStrategyResolver`. No other change planned, because the ladders are already one-line checks |
-| 5 | Users | To be evaluated, no commitment: the login, refresh and logout flow may justify an `AuthService` under the service criteria above |
+| 5 | Users | `UserAuthService` for login, refresh and logout. It meets two of the service criteria above: several dependencies with its own queries, and its own concurrency handling. Cookie handling stays in the resolvers, and `RegisterUser` and `UpdateEmailVisibility` stay as they are |
 | - | Payments | No change planned. The logic is mostly Stripe calls |
 
 Each change must leave the exported GraphQL schema and error codes unchanged (an empty
