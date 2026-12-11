@@ -1,4 +1,3 @@
-using HotChocolate;
 using TournamentAPI.Data.Models;
 using TournamentAPI.Matches;
 
@@ -7,197 +6,197 @@ namespace TournamentAPI.UnitTests.Validations;
 public class MatchValidationsTests
 {
     [Fact]
-    public void ValidateMatchExists_WhenMatchIsNull_ReturnsError()
+    public void ValidateMatchExists_WhenMatchIsNull_Fails()
     {
-        IError? error = MatchValidations.ValidateMatchExists(null, 1);
+        var result = MatchValidations.ValidateMatchExists(null, 1);
 
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.MatchNotFound, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(MatchErrorCodes.MatchNotFound, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateMatchExists_WhenMatchExists_ReturnsNull()
+    public void ValidateMatchExists_WhenMatchExists_Succeeds()
     {
         var match = new Match { Id = 1 };
 
-        IError? error = MatchValidations.ValidateMatchExists(match, 1);
+        var result = MatchValidations.ValidateMatchExists(match, 1);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateTournamentIsClosed_WhenTournamentIsOpen_ReturnsError()
+    public void ValidateTournamentIsClosed_WhenTournamentIsOpen_Fails()
     {
         var tournament = new Tournament { Id = 1, Status = TournamentStatus.Open };
 
-        IError? error = MatchValidations.ValidateTournamentIsClosed(tournament);
+        var result = MatchValidations.ValidateTournamentIsClosed(tournament);
 
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.TournamentNotClosed, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(MatchErrorCodes.TournamentNotClosed, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateTournamentIsClosed_WhenTournamentIsClosed_ReturnsNull()
+    public void ValidateTournamentIsClosed_WhenTournamentIsClosed_Succeeds()
     {
         var tournament = new Tournament { Id = 1, Status = TournamentStatus.Closed };
 
-        IError? error = MatchValidations.ValidateTournamentIsClosed(tournament);
+        var result = MatchValidations.ValidateTournamentIsClosed(tournament);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateTournamentIsClosed_WhenTournamentIsCompleted_ReturnsNull()
+    public void ValidateTournamentIsClosed_WhenTournamentIsCompleted_Succeeds()
     {
         var tournament = new Tournament { Id = 1, Status = TournamentStatus.Completed };
 
-        IError? error = MatchValidations.ValidateTournamentIsClosed(tournament);
+        var result = MatchValidations.ValidateTournamentIsClosed(tournament);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateMatchNotPlayed_WhenMatchIsPlayed_ReturnsError()
+    public void ValidateMatchNotPlayed_WhenMatchIsPlayed_Fails()
     {
         var match = new Match { Id = 1, WinnerId = 5, Status = MatchStatus.Played };
 
-        IError? error = MatchValidations.ValidateMatchNotPlayed(match);
+        var result = MatchValidations.ValidateMatchNotPlayed(match);
 
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.MatchAlreadyPlayed, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(MatchErrorCodes.MatchAlreadyPlayed, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateMatchNotPlayed_WhenMatchIsScheduled_ReturnsNull()
+    public void ValidateMatchNotPlayed_WhenMatchIsScheduled_Succeeds()
     {
         var match = new Match { Id = 1, WinnerId = null, Status = MatchStatus.Scheduled };
 
-        IError? error = MatchValidations.ValidateMatchNotPlayed(match);
+        var result = MatchValidations.ValidateMatchNotPlayed(match);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateMatchNotPlayed_WhenMatchNeedsReplay_ReturnsNull()
+    public void ValidateMatchNotPlayed_WhenMatchNeedsReplay_Succeeds()
     {
         var match = new Match { Id = 1, WinnerId = 5, Status = MatchStatus.NeedsReplay };
 
-        IError? error = MatchValidations.ValidateMatchNotPlayed(match);
+        var result = MatchValidations.ValidateMatchNotPlayed(match);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateMatchNotScheduled_WhenMatchIsScheduled_ReturnsError()
+    public void ValidateMatchNotScheduled_WhenMatchIsScheduled_Fails()
     {
         var match = new Match { Id = 1, Status = MatchStatus.Scheduled };
 
-        IError? error = MatchValidations.ValidateMatchNotScheduled(match);
+        var result = MatchValidations.ValidateMatchNotScheduled(match);
 
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.MatchNotYetPlayed, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(MatchErrorCodes.MatchNotYetPlayed, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateMatchNotScheduled_WhenMatchIsPlayed_ReturnsNull()
+    public void ValidateMatchNotScheduled_WhenMatchIsPlayed_Succeeds()
     {
         var match = new Match { Id = 1, Status = MatchStatus.Played };
 
-        IError? error = MatchValidations.ValidateMatchNotScheduled(match);
+        var result = MatchValidations.ValidateMatchNotScheduled(match);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateMatchNotScheduled_WhenMatchNeedsReplay_ReturnsNull()
+    public void ValidateMatchNotScheduled_WhenMatchNeedsReplay_Succeeds()
     {
         var match = new Match { Id = 1, Status = MatchStatus.NeedsReplay };
 
-        IError? error = MatchValidations.ValidateMatchNotScheduled(match);
+        var result = MatchValidations.ValidateMatchNotScheduled(match);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateMatchNotNeedsReplay_WhenMatchNeedsReplay_ReturnsError()
+    public void ValidateMatchNotNeedsReplay_WhenMatchNeedsReplay_Fails()
     {
         var match = new Match { Id = 1, Status = MatchStatus.NeedsReplay };
 
-        IError? error = MatchValidations.ValidateMatchNotNeedsReplay(match);
+        var result = MatchValidations.ValidateMatchNotNeedsReplay(match);
 
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.MatchNeedsReplay, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(MatchErrorCodes.MatchNeedsReplay, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateMatchNotNeedsReplay_WhenMatchIsScheduled_ReturnsNull()
+    public void ValidateMatchNotNeedsReplay_WhenMatchIsScheduled_Succeeds()
     {
         var match = new Match { Id = 1, Status = MatchStatus.Scheduled };
 
-        IError? error = MatchValidations.ValidateMatchNotNeedsReplay(match);
+        var result = MatchValidations.ValidateMatchNotNeedsReplay(match);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateMatchNotNeedsReplay_WhenMatchIsPlayed_ReturnsNull()
+    public void ValidateMatchNotNeedsReplay_WhenMatchIsPlayed_Succeeds()
     {
         var match = new Match { Id = 1, Status = MatchStatus.Played };
 
-        IError? error = MatchValidations.ValidateMatchNotNeedsReplay(match);
+        var result = MatchValidations.ValidateMatchNotNeedsReplay(match);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateMatchNotPlayed_WhenMatchIsDrawn_ReturnsError()
+    public void ValidateMatchNotPlayed_WhenMatchIsDrawn_Fails()
     {
         var match = new Match { Id = 1, WinnerId = null, Status = MatchStatus.Drawn };
 
-        IError? error = MatchValidations.ValidateMatchNotPlayed(match);
+        var result = MatchValidations.ValidateMatchNotPlayed(match);
 
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.MatchAlreadyPlayed, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(MatchErrorCodes.MatchAlreadyPlayed, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateMatchNotScheduled_WhenMatchIsDrawn_ReturnsNull()
+    public void ValidateMatchNotScheduled_WhenMatchIsDrawn_Succeeds()
     {
         var match = new Match { Id = 1, Status = MatchStatus.Drawn };
 
-        IError? error = MatchValidations.ValidateMatchNotScheduled(match);
+        var result = MatchValidations.ValidateMatchNotScheduled(match);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateDrawAllowedForFormat_WhenRoundRobinAndWinnerIsNull_ReturnsNull()
+    public void ValidateDrawAllowedForFormat_WhenRoundRobinAndWinnerIsNull_Succeeds()
     {
         var tournament = new Tournament { Id = 1, Format = TournamentFormat.RoundRobin };
 
-        IError? error = MatchValidations.ValidateDrawAllowedForFormat(tournament, matchId: 1, winnerId: null);
+        var result = MatchValidations.ValidateDrawAllowedForFormat(tournament, matchId: 1, winnerId: null);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateDrawAllowedForFormat_WhenSingleEliminationAndWinnerIsNull_ReturnsError()
+    public void ValidateDrawAllowedForFormat_WhenSingleEliminationAndWinnerIsNull_Fails()
     {
         var tournament = new Tournament { Id = 1, Format = TournamentFormat.SingleElimination };
 
-        IError? error = MatchValidations.ValidateDrawAllowedForFormat(tournament, matchId: 1, winnerId: null);
+        var result = MatchValidations.ValidateDrawAllowedForFormat(tournament, matchId: 1, winnerId: null);
 
-        Assert.NotNull(error);
-        Assert.Equal(MatchErrorCodes.DrawNotAllowedForFormat, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(MatchErrorCodes.DrawNotAllowedForFormat, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateDrawAllowedForFormat_WhenWinnerIsSet_ReturnsNull()
+    public void ValidateDrawAllowedForFormat_WhenWinnerIsSet_Succeeds()
     {
         var tournament = new Tournament { Id = 1, Format = TournamentFormat.SingleElimination };
 
-        IError? error = MatchValidations.ValidateDrawAllowedForFormat(tournament, matchId: 1, winnerId: 5);
+        var result = MatchValidations.ValidateDrawAllowedForFormat(tournament, matchId: 1, winnerId: 5);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 }

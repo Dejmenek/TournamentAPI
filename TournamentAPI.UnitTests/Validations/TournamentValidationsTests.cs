@@ -1,4 +1,3 @@
-using HotChocolate;
 using TournamentAPI.Data.Models;
 using TournamentAPI.Tournaments;
 
@@ -7,336 +6,214 @@ namespace TournamentAPI.UnitTests.Validations;
 public class TournamentValidationsTests
 {
     [Fact]
-    public void ValidateTournamentExists_WhenTournamentIsNull_ReturnsError()
+    public void ValidateTournamentExists_WhenTournamentIsNull_Fails()
     {
-        IError? error = TournamentValidations.ValidateTournamentExists(null, 1);
+        var result = TournamentValidations.ValidateTournamentExists(null, 1);
 
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.TournamentNotFound, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.TournamentNotFound, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateTournamentExists_WhenTournamentExists_ReturnsNull()
+    public void ValidateTournamentExists_WhenTournamentExists_Succeeds()
     {
         var tournament = new Tournament { Id = 1 };
 
-        IError? error = TournamentValidations.ValidateTournamentExists(tournament, 1);
+        var result = TournamentValidations.ValidateTournamentExists(tournament, 1);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateIsOwner_WhenUserIsNotOwner_ReturnsError()
+    public void ValidateParticipantExists_WhenParticipantIsNull_FailsWithRequestedIds()
     {
-        IError? error = TournamentValidations.ValidateIsOwner(ownerId: 1, userId: 2, tournamentId: 10);
+        var result = TournamentValidations.ValidateParticipantExists(null, tournamentId: 3, participantId: 9);
 
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.TournamentNotOwner, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.ParticipantNotFound, result.Error.Code);
+        Assert.Equal(3, result.Error.Extensions["TournamentId"]);
+        Assert.Equal(9, result.Error.Extensions["ParticipantId"]);
     }
 
     [Fact]
-    public void ValidateIsOwner_WhenUserIsOwner_ReturnsNull()
+    public void ValidateParticipantExists_WhenParticipantExists_Succeeds()
     {
-        IError? error = TournamentValidations.ValidateIsOwner(ownerId: 1, userId: 1, tournamentId: 10);
+        var result = TournamentValidations.ValidateParticipantExists(new TournamentParticipant { ParticipantId = 9 }, tournamentId: 3, participantId: 9);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateTournamentIsNotClosed_WhenTournamentIsClosed_ReturnsError()
+    public void ValidateIsOwner_WhenUserIsNotOwner_Fails()
     {
-        var now = new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
-        var tournament = new Tournament { Id = 1, Status = TournamentStatus.Closed, StartDate = now.AddDays(1) };
+        var result = TournamentValidations.ValidateIsOwner(ownerId: 1, userId: 2, tournamentId: 10);
 
-        IError? error = TournamentValidations.ValidateTournamentIsNotClosed(tournament, now);
-
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.TournamentClosed, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.TournamentNotOwner, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateTournamentIsNotClosed_WhenTournamentIsOpen_ReturnsNull()
+    public void ValidateIsOwner_WhenUserIsOwner_Succeeds()
     {
-        var now = new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
-        var tournament = new Tournament { Id = 1, Status = TournamentStatus.Open, StartDate = now.AddDays(1) };
+        var result = TournamentValidations.ValidateIsOwner(ownerId: 1, userId: 1, tournamentId: 10);
 
-        IError? error = TournamentValidations.ValidateTournamentIsNotClosed(tournament, now);
-
-        Assert.Null(error);
-    }
-
-    [Fact]
-    public void ValidateTournamentIsNotClosed_WhenTournamentIsOpenButStartDateHasPassed_ReturnsError()
-    {
-        var now = new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
-        var tournament = new Tournament { Id = 1, Status = TournamentStatus.Open, StartDate = now.AddMinutes(-1) };
-
-        IError? error = TournamentValidations.ValidateTournamentIsNotClosed(tournament, now);
-
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.TournamentClosed, error.Code);
-    }
-
-    [Fact]
-    public void ValidateUserNotAlreadyParticipant_WhenUserIsAlreadyParticipant_ReturnsError()
-    {
-        var tournament = new Tournament
-        {
-            Id = 1,
-            Participants =
-            [
-                new() { ParticipantId = 5 }
-            ]
-        };
-
-        IError? error = TournamentValidations.ValidateUserNotAlreadyParticipant(tournament, 5);
-
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.UserAlreadyParticipant, error.Code);
-    }
-
-    [Fact]
-    public void ValidateUserNotAlreadyParticipant_WhenUserIsNotParticipant_ReturnsNull()
-    {
-        var tournament = new Tournament
-        {
-            Id = 1,
-            Participants =
-            [
-                new() { ParticipantId = 5 }
-            ]
-        };
-
-        IError? error = TournamentValidations.ValidateUserNotAlreadyParticipant(tournament, 99);
-
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void ValidateTournamentNameNotEmpty_WhenNameIsNullOrWhitespace_ReturnsError(string? name)
+    public void ValidateTournamentNameNotEmpty_WhenNameIsNullOrWhitespace_Fails(string? name)
     {
-        IError? error = TournamentValidations.ValidateTournamentNameNotEmpty(name);
+        var result = TournamentValidations.ValidateTournamentNameNotEmpty(name);
 
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.TournamentNameEmpty, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.TournamentNameEmpty, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateTournamentNameNotEmpty_WhenNameIsValid_ReturnsNull()
+    public void ValidateTournamentNameNotEmpty_WhenNameIsValid_Succeeds()
     {
-        IError? error = TournamentValidations.ValidateTournamentNameNotEmpty("Spring Open");
+        var result = TournamentValidations.ValidateTournamentNameNotEmpty("Spring Open");
 
-        Assert.Null(error);
-    }
-
-    [Fact]
-    public void ValidateTournamentNotFull_WhenAtCapacity_ReturnsError()
-    {
-        var tournament = new Tournament
-        {
-            Id = 1,
-            MaxParticipants = 2,
-            Participants =
-            [
-                new() { ParticipantId = 1 },
-                new() { ParticipantId = 2 }
-            ]
-        };
-
-        IError? error = TournamentValidations.ValidateTournamentNotFull(tournament);
-
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.TournamentFull, error.Code);
-    }
-
-    [Fact]
-    public void ValidateTournamentNotFull_WhenBelowCapacity_ReturnsNull()
-    {
-        var tournament = new Tournament
-        {
-            Id = 1,
-            MaxParticipants = 2,
-            Participants =
-            [
-                new() { ParticipantId = 1 }
-            ]
-        };
-
-        IError? error = TournamentValidations.ValidateTournamentNotFull(tournament);
-
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public void ValidateMaxParticipantsAtLeastTwo_WhenLessThanTwo_ReturnsError(int maxParticipants)
+    public void ValidateMaxParticipantsAtLeastTwo_WhenLessThanTwo_Fails(int maxParticipants)
     {
-        IError? error = TournamentValidations.ValidateMaxParticipantsAtLeastTwo(maxParticipants);
+        var result = TournamentValidations.ValidateMaxParticipantsAtLeastTwo(maxParticipants);
 
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.InvalidMaxParticipants, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.InvalidMaxParticipants, result.Error.Code);
     }
 
     [Theory]
     [InlineData(2)]
     [InlineData(8)]
-    public void ValidateMaxParticipantsAtLeastTwo_WhenAtLeastTwo_ReturnsNull(int maxParticipants)
+    public void ValidateMaxParticipantsAtLeastTwo_WhenAtLeastTwo_Succeeds(int maxParticipants)
     {
-        IError? error = TournamentValidations.ValidateMaxParticipantsAtLeastTwo(maxParticipants);
+        var result = TournamentValidations.ValidateMaxParticipantsAtLeastTwo(maxParticipants);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateMaxParticipantsNotBelowParticipantCount_WhenBelowCurrentCount_ReturnsError()
+    public void ValidateMaxParticipantsNotBelowParticipantCount_WhenBelowCurrentCount_Fails()
     {
-        IError? error = TournamentValidations.ValidateMaxParticipantsNotBelowParticipantCount(tournamentId: 1, currentParticipantCount: 3, maxParticipants: 2);
+        var result = TournamentValidations.ValidateMaxParticipantsNotBelowParticipantCount(tournamentId: 1, currentParticipantCount: 3, maxParticipants: 2);
 
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.MaxParticipantsBelowParticipantCount, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.MaxParticipantsBelowParticipantCount, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateMaxParticipantsNotBelowParticipantCount_WhenEqualToCurrentCount_ReturnsNull()
+    public void ValidateMaxParticipantsNotBelowParticipantCount_WhenEqualToCurrentCount_Succeeds()
     {
-        IError? error = TournamentValidations.ValidateMaxParticipantsNotBelowParticipantCount(tournamentId: 1, currentParticipantCount: 3, maxParticipants: 3);
+        var result = TournamentValidations.ValidateMaxParticipantsNotBelowParticipantCount(tournamentId: 1, currentParticipantCount: 3, maxParticipants: 3);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateMaxParticipantsNotBelowParticipantCount_WhenAboveCurrentCount_ReturnsNull()
+    public void ValidateMaxParticipantsNotBelowParticipantCount_WhenAboveCurrentCount_Succeeds()
     {
-        IError? error = TournamentValidations.ValidateMaxParticipantsNotBelowParticipantCount(tournamentId: 1, currentParticipantCount: 3, maxParticipants: 5);
+        var result = TournamentValidations.ValidateMaxParticipantsNotBelowParticipantCount(tournamentId: 1, currentParticipantCount: 3, maxParticipants: 5);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Theory]
     [InlineData(-1440)] // a day in the past
     [InlineData(0)]     // exactly now
     [InlineData(29)]    // one minute short of the minimum lead time
-    public void ValidateStartDateHasMinimumLeadTime_WhenLeadTimeIsInsufficient_ReturnsError(double minutesFromNow)
+    public void ValidateStartDateHasMinimumLeadTime_WhenLeadTimeIsInsufficient_Fails(double minutesFromNow)
     {
         var now = new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
         var startDate = now.AddMinutes(minutesFromNow);
 
-        IError? error = TournamentValidations.ValidateStartDateHasMinimumLeadTime(startDate, now);
+        var result = TournamentValidations.ValidateStartDateHasMinimumLeadTime(startDate, now);
 
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.StartDateTooSoon, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.StartDateTooSoon, result.Error.Code);
     }
 
     [Theory]
     [InlineData(30)]    // exactly at the minimum lead time boundary
     [InlineData(10080)] // a week in the future
-    public void ValidateStartDateHasMinimumLeadTime_WhenLeadTimeIsSufficient_ReturnsNull(double minutesFromNow)
+    public void ValidateStartDateHasMinimumLeadTime_WhenLeadTimeIsSufficient_Succeeds(double minutesFromNow)
     {
         var now = new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
         var startDate = now.AddMinutes(minutesFromNow);
 
-        IError? error = TournamentValidations.ValidateStartDateHasMinimumLeadTime(startDate, now);
+        var result = TournamentValidations.ValidateStartDateHasMinimumLeadTime(startDate, now);
 
-        Assert.Null(error);
-    }
-
-    [Theory]
-    [InlineData(TournamentStatus.Closed)]
-    [InlineData(TournamentStatus.Completed)]
-    public void ValidateTournamentCanBeDeleted_WhenStatusHasBracket_ReturnsError(TournamentStatus status)
-    {
-        var tournament = new Tournament { Id = 1, Status = status, Bracket = new Bracket { Id = 1 } };
-
-        IError? error = TournamentValidations.ValidateTournamentCanBeDeleted(tournament);
-
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.CannotDeleteTournamentWithBracket, error.Code);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateTournamentCanBeDeleted_WhenOpenWithBracket_ReturnsNull()
+    public void ValidateCanWithdrawParticipant_WhenCallerIsOwner_Succeeds()
     {
-        var tournament = new Tournament { Id = 1, Status = TournamentStatus.Open, Bracket = new Bracket { Id = 1 } };
+        var result = TournamentValidations.ValidateCanWithdrawParticipant(ownerId: 1, callerId: 1, participantId: 2, tournamentId: 10);
 
-        IError? error = TournamentValidations.ValidateTournamentCanBeDeleted(tournament);
-
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateTournamentCanBeDeleted_WhenClosedWithoutBracket_ReturnsNull()
+    public void ValidateCanWithdrawParticipant_WhenCallerIsTheParticipantBeingWithdrawn_Succeeds()
     {
-        var tournament = new Tournament { Id = 1, Status = TournamentStatus.Closed, Bracket = null };
+        var result = TournamentValidations.ValidateCanWithdrawParticipant(ownerId: 1, callerId: 2, participantId: 2, tournamentId: 10);
 
-        IError? error = TournamentValidations.ValidateTournamentCanBeDeleted(tournament);
-
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateCanWithdrawParticipant_WhenCallerIsOwner_ReturnsNull()
+    public void ValidateCanWithdrawParticipant_WhenCallerIsUnrelatedThirdUser_Fails()
     {
-        IError? error = TournamentValidations.ValidateCanWithdrawParticipant(ownerId: 1, callerId: 1, participantId: 2, tournamentId: 10);
+        var result = TournamentValidations.ValidateCanWithdrawParticipant(ownerId: 1, callerId: 3, participantId: 2, tournamentId: 10);
 
-        Assert.Null(error);
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.NotAuthorizedForWithdrawal, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateCanWithdrawParticipant_WhenCallerIsTheParticipantBeingWithdrawn_ReturnsNull()
-    {
-        IError? error = TournamentValidations.ValidateCanWithdrawParticipant(ownerId: 1, callerId: 2, participantId: 2, tournamentId: 10);
-
-        Assert.Null(error);
-    }
-
-    [Fact]
-    public void ValidateCanWithdrawParticipant_WhenCallerIsUnrelatedThirdUser_ReturnsError()
-    {
-        IError? error = TournamentValidations.ValidateCanWithdrawParticipant(ownerId: 1, callerId: 3, participantId: 2, tournamentId: 10);
-
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.NotAuthorizedForWithdrawal, error.Code);
-    }
-
-    [Fact]
-    public void ValidateFormatSupportsWithdrawal_WhenRoundRobin_ReturnsNull()
+    public void ValidateFormatSupportsWithdrawal_WhenRoundRobin_Succeeds()
     {
         var tournament = new Tournament { Id = 1, Format = TournamentFormat.RoundRobin };
 
-        IError? error = TournamentValidations.ValidateFormatSupportsWithdrawal(tournament);
+        var result = TournamentValidations.ValidateFormatSupportsWithdrawal(tournament);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateFormatSupportsWithdrawal_WhenSingleElimination_ReturnsError()
+    public void ValidateFormatSupportsWithdrawal_WhenSingleElimination_Fails()
     {
         var tournament = new Tournament { Id = 1, Format = TournamentFormat.SingleElimination };
 
-        IError? error = TournamentValidations.ValidateFormatSupportsWithdrawal(tournament);
+        var result = TournamentValidations.ValidateFormatSupportsWithdrawal(tournament);
 
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.WithdrawalNotSupportedForFormat, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.WithdrawalNotSupportedForFormat, result.Error.Code);
     }
 
     [Fact]
-    public void ValidateBracketGeneratedForWithdrawal_WhenBracketExists_ReturnsNull()
+    public void ValidateBracketGeneratedForWithdrawal_WhenBracketExists_Succeeds()
     {
-        IError? error = TournamentValidations.ValidateBracketGeneratedForWithdrawal(bracketExists: true, tournamentId: 1);
+        var result = TournamentValidations.ValidateBracketGeneratedForWithdrawal(bracketExists: true, tournamentId: 1);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void ValidateBracketGeneratedForWithdrawal_WhenBracketDoesNotExist_ReturnsError()
+    public void ValidateBracketGeneratedForWithdrawal_WhenBracketDoesNotExist_Fails()
     {
-        IError? error = TournamentValidations.ValidateBracketGeneratedForWithdrawal(bracketExists: false, tournamentId: 1);
+        var result = TournamentValidations.ValidateBracketGeneratedForWithdrawal(bracketExists: false, tournamentId: 1);
 
-        Assert.NotNull(error);
-        Assert.Equal(TournamentErrorCodes.WithdrawalRequiresBracket, error.Code);
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.WithdrawalRequiresBracket, result.Error.Code);
     }
 }

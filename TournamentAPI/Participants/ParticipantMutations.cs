@@ -42,21 +42,21 @@ public static partial class ParticipantMutations
         if (resolverContext.TryReportError(PaymentValidations.ValidateTournamentDoesNotRequireCheckout(tournament.Id, tournament.EntryFeeAmount)))
             return null;
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentIsNotClosed(tournament, DateTime.UtcNow)))
+        if (resolverContext.TryReportError(tournament.EnsureOpenForEnrollment(DateTime.UtcNow)))
             return null;
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentNotFull(tournament)))
+        if (resolverContext.TryReportError(tournament.EnsureNotFull()))
             return null;
 
-        var user = await context.Users.FirstOrDefaultAsync(u => u.Id == input.UserId, token);
+        var userExists = await context.Users.AnyAsync(u => u.Id == input.UserId, token);
 
-        if (resolverContext.TryReportError(UserValidations.ValidateUserExists(user, input.UserId)))
+        if (resolverContext.TryReportError(UserValidations.ValidateUserExists(userExists, input.UserId)))
             return null;
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateUserNotAlreadyParticipant(tournament, input.UserId)))
+        if (resolverContext.TryReportError(tournament.EnsureNotParticipant(input.UserId)))
             return null;
 
-        tournament.Enroll(input.UserId);
+        tournament.Enroll(input.UserId, DateTime.UtcNow);
 
         try
         {

@@ -6,72 +6,58 @@ namespace TournamentAPI.Tournaments;
 
 public static class TournamentErrors
 {
-    public static IError TournamentNotFound(int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("Tournament doesn't exist.")
-            .SetCode(TournamentErrorCodes.TournamentNotFound)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error TournamentNotFound(int tournamentId) =>
+        new(
+            TournamentErrorCodes.TournamentNotFound,
+            "Tournament doesn't exist.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
-    public static IError TournamentClosed(int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("Tournament is closed.")
-            .SetCode(TournamentErrorCodes.TournamentClosed)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error TournamentClosed(int tournamentId) =>
+        new(
+            TournamentErrorCodes.TournamentClosed,
+            "Tournament is closed.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
-    public static IError UserAlreadyParticipant(int userId, int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("User already participates in the tournament.")
-            .SetCode(TournamentErrorCodes.UserAlreadyParticipant)
-            .SetExtension("UserId", userId)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error UserAlreadyParticipant(int userId, int tournamentId) =>
+        new(
+            TournamentErrorCodes.UserAlreadyParticipant,
+            "User already participates in the tournament.",
+            new Dictionary<string, object?> { ["UserId"] = userId, ["TournamentId"] = tournamentId });
 
-    public static IError TournamentNameEmpty() =>
-        ErrorBuilder.New()
-            .SetMessage("Tournament name cannot be empty.")
-            .SetCode(TournamentErrorCodes.TournamentNameEmpty)
-            .Build();
+    public static Error TournamentNameEmpty() =>
+        new(
+            TournamentErrorCodes.TournamentNameEmpty,
+            "Tournament name cannot be empty.");
 
-    public static IError TournamentNotOwner(int userId, int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("User is not the owner of the tournament.")
-            .SetCode(TournamentErrorCodes.TournamentNotOwner)
-            .SetExtension("UserId", userId)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error TournamentNotOwner(int userId, int tournamentId) =>
+        new(
+            TournamentErrorCodes.TournamentNotOwner,
+            "User is not the owner of the tournament.",
+            new Dictionary<string, object?> { ["UserId"] = userId, ["TournamentId"] = tournamentId });
 
-    public static IError TournamentFull(int tournamentId, int maxParticipants) =>
-        ErrorBuilder.New()
-            .SetMessage("Tournament has reached its maximum number of participants.")
-            .SetCode(TournamentErrorCodes.TournamentFull)
-            .SetExtension("TournamentId", tournamentId)
-            .SetExtension("MaxParticipants", maxParticipants)
-            .Build();
+    public static Error TournamentFull(int tournamentId, int maxParticipants) =>
+        new(
+            TournamentErrorCodes.TournamentFull,
+            "Tournament has reached its maximum number of participants.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId, ["MaxParticipants"] = maxParticipants });
 
-    public static IError InvalidMaxParticipants(int maxParticipants) =>
-        ErrorBuilder.New()
-            .SetMessage("MaxParticipants must be at least 2.")
-            .SetCode(TournamentErrorCodes.InvalidMaxParticipants)
-            .SetExtension("MaxParticipants", maxParticipants)
-            .Build();
+    public static Error InvalidMaxParticipants(int maxParticipants) =>
+        new(
+            TournamentErrorCodes.InvalidMaxParticipants,
+            "MaxParticipants must be at least 2.",
+            new Dictionary<string, object?> { ["MaxParticipants"] = maxParticipants });
 
-    public static IError MaxParticipantsBelowParticipantCount(int tournamentId, int maxParticipants, int currentParticipantCount) =>
-        ErrorBuilder.New()
-            .SetMessage("MaxParticipants cannot be lower than the current number of participants.")
-            .SetCode(TournamentErrorCodes.MaxParticipantsBelowParticipantCount)
-            .SetExtension("TournamentId", tournamentId)
-            .SetExtension("MaxParticipants", maxParticipants)
-            .SetExtension("CurrentParticipantCount", currentParticipantCount)
-            .Build();
+    public static Error MaxParticipantsBelowParticipantCount(int tournamentId, int maxParticipants, int currentParticipantCount) =>
+        new(
+            TournamentErrorCodes.MaxParticipantsBelowParticipantCount,
+            "MaxParticipants cannot be lower than the current number of participants.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId, ["MaxParticipants"] = maxParticipants, ["CurrentParticipantCount"] = currentParticipantCount });
 
-    public static IError StartDateTooSoon(DateTime startDate) =>
-        ErrorBuilder.New()
-            .SetMessage($"StartDate must be at least {TournamentValidations.MinimumStartDateLeadTime.TotalMinutes} minutes from now.")
-            .SetCode(TournamentErrorCodes.StartDateTooSoon)
-            .SetExtension("StartDate", startDate)
-            .Build();
+    public static Error StartDateTooSoon(DateTime startDate) =>
+        new(
+            TournamentErrorCodes.StartDateTooSoon,
+            $"StartDate must be at least {TournamentValidations.MinimumStartDateLeadTime.TotalMinutes} minutes from now.",
+            new Dictionary<string, object?> { ["StartDate"] = startDate });
 
     public static Error CannotReopenTournamentWithBracket(int tournamentId) =>
         new(
@@ -85,12 +71,11 @@ public static class TournamentErrors
             "Tournament cannot be reopened because its StartDate has already passed.",
             new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
-    public static IError CannotDeleteTournamentWithBracket(int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("Tournament cannot be deleted because it is closed and already has a bracket in play.")
-            .SetCode(TournamentErrorCodes.CannotDeleteTournamentWithBracket)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error CannotDeleteTournamentWithBracket(int tournamentId) =>
+        new(
+            TournamentErrorCodes.CannotDeleteTournamentWithBracket,
+            "Tournament cannot be deleted because it is closed and already has a bracket in play.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
     public static Error StatusCannotBeSetManually() =>
         new(
@@ -103,79 +88,65 @@ public static class TournamentErrors
             "Tournament status cannot be changed once the tournament is Completed.",
             new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
-    public static IError NotAuthorizedForWithdrawal(int userId, int tournamentId, int participantId) =>
-        ErrorBuilder.New()
-            .SetMessage("Only the tournament owner or the participant being withdrawn may perform this action.")
-            .SetCode(TournamentErrorCodes.NotAuthorizedForWithdrawal)
-            .SetExtension("UserId", userId)
-            .SetExtension("TournamentId", tournamentId)
-            .SetExtension("ParticipantId", participantId)
-            .Build();
+    public static Error NotAuthorizedForWithdrawal(int userId, int tournamentId, int participantId) =>
+        new(
+            TournamentErrorCodes.NotAuthorizedForWithdrawal,
+            "Only the tournament owner or the participant being withdrawn may perform this action.",
+            new Dictionary<string, object?> { ["UserId"] = userId, ["TournamentId"] = tournamentId, ["ParticipantId"] = participantId });
 
-    public static IError WithdrawalNotSupportedForFormat(int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("Participant withdrawal is only supported for Round Robin tournaments.")
-            .SetCode(TournamentErrorCodes.WithdrawalNotSupportedForFormat)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error WithdrawalNotSupportedForFormat(int tournamentId) =>
+        new(
+            TournamentErrorCodes.WithdrawalNotSupportedForFormat,
+            "Participant withdrawal is only supported for Round Robin tournaments.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
-    public static IError WithdrawalRequiresBracket(int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("Participant withdrawal requires the tournament's bracket to already be generated.")
-            .SetCode(TournamentErrorCodes.WithdrawalRequiresBracket)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error WithdrawalRequiresBracket(int tournamentId) =>
+        new(
+            TournamentErrorCodes.WithdrawalRequiresBracket,
+            "Participant withdrawal requires the tournament's bracket to already be generated.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
-    public static IError ParticipantNotFound(int tournamentId, int participantId) =>
-        ErrorBuilder.New()
-            .SetMessage("Participant was not found in this tournament.")
-            .SetCode(TournamentErrorCodes.ParticipantNotFound)
-            .SetExtension("TournamentId", tournamentId)
-            .SetExtension("ParticipantId", participantId)
-            .Build();
+    public static Error ParticipantNotFound(int tournamentId, int participantId) =>
+        new(
+            TournamentErrorCodes.ParticipantNotFound,
+            "Participant was not found in this tournament.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId, ["ParticipantId"] = participantId });
 
-    public static IError InvalidEntryFee(long entryFeeAmount) =>
-        ErrorBuilder.New()
-            .SetMessage("Entry fee cannot be negative.")
-            .SetCode(TournamentErrorCodes.InvalidEntryFee)
-            .SetExtension("EntryFeeAmount", entryFeeAmount)
-            .Build();
+    public static Error InvalidEntryFee(long entryFeeAmount) =>
+        new(
+            TournamentErrorCodes.InvalidEntryFee,
+            "Entry fee cannot be negative.",
+            new Dictionary<string, object?> { ["EntryFeeAmount"] = entryFeeAmount });
 
-    public static IError InvalidPrizeAmount(int placement, long amount) =>
-        ErrorBuilder.New()
-            .SetMessage("Prize amounts must be positive.")
-            .SetCode(TournamentErrorCodes.InvalidPrizeAmount)
-            .SetExtension("Placement", placement)
-            .SetExtension("Amount", amount)
-            .Build();
+    public static Error InvalidPrizeAmount(int placement, long amount) =>
+        new(
+            TournamentErrorCodes.InvalidPrizeAmount,
+            "Prize amounts must be positive.",
+            new Dictionary<string, object?> { ["Placement"] = placement, ["Amount"] = amount });
 
-    public static IError InvalidPrizePlacements(int maxParticipants) =>
-        ErrorBuilder.New()
-            .SetMessage("Prize placements must be unique, start at 1, be contiguous, and not exceed MaxParticipants.")
-            .SetCode(TournamentErrorCodes.InvalidPrizePlacements)
-            .SetExtension("MaxParticipants", maxParticipants)
-            .Build();
+    public static Error InvalidPrizePlacements(int maxParticipants) =>
+        new(
+            TournamentErrorCodes.InvalidPrizePlacements,
+            "Prize placements must be unique, start at 1, be contiguous, and not exceed MaxParticipants.",
+            new Dictionary<string, object?> { ["MaxParticipants"] = maxParticipants });
 
-    public static IError PrizePlacementNotSupportedForFormat(TournamentFormat format) =>
-        ErrorBuilder.New()
-            .SetMessage("Single elimination tournaments only support prizes for placements 1 and 2.")
-            .SetCode(TournamentErrorCodes.PrizePlacementNotSupportedForFormat)
-            .SetExtension("Format", format.ToString())
-            .Build();
+    public static Error PrizePlacementNotSupportedForFormat(TournamentFormat format) =>
+        new(
+            TournamentErrorCodes.PrizePlacementNotSupportedForFormat,
+            "Single elimination tournaments only support prizes for placements 1 and 2.",
+            new Dictionary<string, object?> { ["Format"] = format.ToString() });
 
-    public static IError PaidTermsLocked(int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("Entry fee and prizes can only change while the prize pool is unfunded and the tournament has no entries.")
-            .SetCode(TournamentErrorCodes.PaidTermsLocked)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error PaidTermsLocked(int tournamentId) =>
+        new(
+            TournamentErrorCodes.PaidTermsLocked,
+            "Entry fee and prizes can only change while the prize pool is unfunded and the tournament has no entries.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
-    public static IError PrizePoolFundingInProgress(int tournamentId) =>
-        ErrorBuilder.New()
-            .SetMessage("Entry fee and prizes cannot change while a prize pool payment session is open. Wait for it to expire.")
-            .SetCode(TournamentErrorCodes.PrizePoolFundingInProgress)
-            .SetExtension("TournamentId", tournamentId)
-            .Build();
+    public static Error PrizePoolFundingInProgress(int tournamentId) =>
+        new(
+            TournamentErrorCodes.PrizePoolFundingInProgress,
+            "Entry fee and prizes cannot change while a prize pool payment session is open. Wait for it to expire.",
+            new Dictionary<string, object?> { ["TournamentId"] = tournamentId });
 
     public static Error PrizePoolNotFunded(int? tournamentId) =>
         new(

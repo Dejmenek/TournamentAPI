@@ -211,4 +211,266 @@ public class TournamentTests
 
         Assert.Equal([1, 2], removed.Select(p => p.Placement).Order());
     }
+
+    [Fact]
+    public void EnsureOpenForEnrollment_WhenTournamentIsClosed_Fails()
+    {
+        var tournament = NewTournament(status: TournamentStatus.Closed);
+
+        var result = tournament.EnsureOpenForEnrollment(Now);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.TournamentClosed, result.Error.Code);
+    }
+
+    [Fact]
+    public void EnsureOpenForEnrollment_WhenTournamentIsOpen_Succeeds()
+    {
+        var tournament = NewTournament(status: TournamentStatus.Open);
+
+        var result = tournament.EnsureOpenForEnrollment(Now);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void EnsureOpenForEnrollment_WhenOpenButStartDateHasPassed_Fails()
+    {
+        var tournament = NewTournament(status: TournamentStatus.Open, startDate: Now.AddMinutes(-1));
+
+        var result = tournament.EnsureOpenForEnrollment(Now);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.TournamentClosed, result.Error.Code);
+    }
+
+    [Fact]
+    public void EnsureNotFull_WhenAtCapacity_Fails()
+    {
+        var tournament = NewTournament();
+        tournament.MaxParticipants = 2;
+        tournament.Participants = [new() { ParticipantId = 1 }, new() { ParticipantId = 2 }];
+
+        var result = tournament.EnsureNotFull();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.TournamentFull, result.Error.Code);
+        Assert.Equal(2, result.Error.Extensions["MaxParticipants"]);
+    }
+
+    [Fact]
+    public void EnsureNotFull_WhenBelowCapacity_Succeeds()
+    {
+        var tournament = NewTournament();
+        tournament.MaxParticipants = 3;
+        tournament.Participants = [new() { ParticipantId = 1 }, new() { ParticipantId = 2 }];
+
+        var result = tournament.EnsureNotFull();
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void EnsureNotParticipant_WhenUserIsAlreadyParticipant_Fails()
+    {
+        var tournament = NewTournament();
+        tournament.Participants = [new() { ParticipantId = 5 }];
+
+        var result = tournament.EnsureNotParticipant(5);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.UserAlreadyParticipant, result.Error.Code);
+    }
+
+    [Fact]
+    public void EnsureNotParticipant_WhenUserIsNotParticipant_Succeeds()
+    {
+        var tournament = NewTournament();
+        tournament.Participants = [new() { ParticipantId = 5 }];
+
+        var result = tournament.EnsureNotParticipant(99);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(TournamentStatus.Closed)]
+    [InlineData(TournamentStatus.Completed)]
+    public void EnsureCanBeDeleted_WhenClosedOrCompletedWithBracket_Fails(TournamentStatus status)
+    {
+        var tournament = NewTournament(status: status, bracket: new Bracket());
+
+        var result = tournament.EnsureCanBeDeleted();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.CannotDeleteTournamentWithBracket, result.Error.Code);
+    }
+
+    [Fact]
+    public void EnsureCanBeDeleted_WhenOpenWithBracket_Succeeds()
+    {
+        var tournament = NewTournament(status: TournamentStatus.Open, bracket: new Bracket());
+
+        var result = tournament.EnsureCanBeDeleted();
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void EnsureCanBeDeleted_WhenClosedWithoutBracket_Succeeds()
+    {
+        var tournament = NewTournament(status: TournamentStatus.Closed);
+
+        var result = tournament.EnsureCanBeDeleted();
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void EnsurePrizeAmountsArePositive_WhenAmountIsNotPositive_FailsWithOffendingPrize()
+    {
+        var result = Tournament.EnsurePrizeAmountsArePositive([new PrizeInput(1, 100), new PrizeInput(2, 0)]);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.InvalidPrizeAmount, result.Error.Code);
+        Assert.Equal(2, result.Error.Extensions["Placement"]);
+    }
+
+    [Fact]
+    public void EnsurePrizeAmountsArePositive_WhenAllAmountsArePositive_Succeeds()
+    {
+        var result = Tournament.EnsurePrizeAmountsArePositive([new PrizeInput(1, 100), new PrizeInput(2, 50)]);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void EnsurePrizePlacements_WhenThereAreNoPrizes_Succeeds()
+    {
+        var result = Tournament.EnsurePrizePlacements([], 4);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void EnsurePrizePlacements_WhenContiguousFromOneWithinCapacity_Succeeds()
+    {
+        var result = Tournament.EnsurePrizePlacements([new PrizeInput(2, 50), new PrizeInput(1, 100)], 4);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void EnsurePrizePlacements_WhenNotStartingAtOne_Fails()
+    {
+        var result = Tournament.EnsurePrizePlacements([new PrizeInput(2, 50)], 4);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.InvalidPrizePlacements, result.Error.Code);
+    }
+
+    [Fact]
+    public void EnsurePrizePlacements_WhenPlacementsHaveAGap_Fails()
+    {
+        var result = Tournament.EnsurePrizePlacements([new PrizeInput(1, 100), new PrizeInput(3, 50)], 4);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.InvalidPrizePlacements, result.Error.Code);
+    }
+
+    [Fact]
+    public void EnsurePrizePlacements_WhenPlacementsAreDuplicated_Fails()
+    {
+        var result = Tournament.EnsurePrizePlacements([new PrizeInput(1, 100), new PrizeInput(1, 50)], 4);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.InvalidPrizePlacements, result.Error.Code);
+    }
+
+    [Fact]
+    public void EnsurePrizePlacements_WhenMoreThanMaxParticipants_Fails()
+    {
+        var result = Tournament.EnsurePrizePlacements([new PrizeInput(1, 100), new PrizeInput(2, 50), new PrizeInput(3, 10)], 2);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.InvalidPrizePlacements, result.Error.Code);
+        Assert.Equal(2, result.Error.Extensions["MaxParticipants"]);
+    }
+
+    [Fact]
+    public void EnsurePrizePlacementsSupportedByFormat_WhenSingleEliminationHasThirdPlace_Fails()
+    {
+        var result = Tournament.EnsurePrizePlacementsSupportedByFormat(
+            [new PrizeInput(1, 100), new PrizeInput(2, 50), new PrizeInput(3, 10)],
+            TournamentFormat.SingleElimination);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(TournamentErrorCodes.PrizePlacementNotSupportedForFormat, result.Error.Code);
+    }
+
+    [Fact]
+    public void EnsurePrizePlacementsSupportedByFormat_WhenSingleEliminationHasTopTwo_Succeeds()
+    {
+        var result = Tournament.EnsurePrizePlacementsSupportedByFormat(
+            [new PrizeInput(1, 100), new PrizeInput(2, 50)],
+            TournamentFormat.SingleElimination);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void EnsurePrizePlacementsSupportedByFormat_WhenRoundRobinHasThirdPlace_Succeeds()
+    {
+        var result = Tournament.EnsurePrizePlacementsSupportedByFormat(
+            [new PrizeInput(1, 100), new PrizeInput(2, 50), new PrizeInput(3, 10)],
+            TournamentFormat.RoundRobin);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void Enroll_WhenAllowed_AddsParticipantInNextSlot()
+    {
+        var tournament = NewTournament(status: TournamentStatus.Open);
+        tournament.MaxParticipants = 3;
+        tournament.Participants = [new() { ParticipantId = 1, SlotNumber = 1 }];
+
+        tournament.Enroll(7, Now);
+
+        var added = tournament.Participants.Single(p => p.ParticipantId == 7);
+        Assert.Equal(2, added.SlotNumber);
+        Assert.Equal(tournament.Id, added.TournamentId);
+    }
+
+    [Fact]
+    public void Enroll_WhenTournamentIsClosed_ThrowsAndAddsNothing()
+    {
+        var tournament = NewTournament(status: TournamentStatus.Closed);
+        tournament.MaxParticipants = 3;
+
+        Assert.Throws<DomainException>(() => tournament.Enroll(7, Now));
+        Assert.Empty(tournament.Participants);
+    }
+
+    [Fact]
+    public void Enroll_WhenTournamentIsFull_ThrowsAndAddsNothing()
+    {
+        var tournament = NewTournament(status: TournamentStatus.Open);
+        tournament.MaxParticipants = 1;
+        tournament.Participants = [new() { ParticipantId = 1, SlotNumber = 1 }];
+
+        Assert.Throws<DomainException>(() => tournament.Enroll(7, Now));
+        Assert.Single(tournament.Participants);
+    }
+
+    [Fact]
+    public void Enroll_WhenUserIsAlreadyParticipant_ThrowsAndAddsNothing()
+    {
+        var tournament = NewTournament(status: TournamentStatus.Open);
+        tournament.MaxParticipants = 3;
+        tournament.Participants = [new() { ParticipantId = 7, SlotNumber = 1 }];
+
+        Assert.Throws<DomainException>(() => tournament.Enroll(7, Now));
+        Assert.Single(tournament.Participants);
+    }
 }

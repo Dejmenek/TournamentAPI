@@ -1,3 +1,4 @@
+using TournamentAPI.Common;
 using TournamentAPI.Data.Models;
 
 namespace TournamentAPI.Tournaments;
@@ -6,77 +7,63 @@ public static class TournamentValidations
 {
     public static readonly TimeSpan MinimumStartDateLeadTime = TimeSpan.FromMinutes(30);
 
-    public static IError? ValidateTournamentExists(Tournament? tournament, int tournamentId)
-        => tournament == null ? TournamentErrors.TournamentNotFound(tournamentId) : null;
+    public static Result ValidateTournamentExists(Tournament? tournament, int tournamentId)
+        => tournament == null
+            ? Result.Failure(TournamentErrors.TournamentNotFound(tournamentId))
+            : Result.Success();
 
-    public static IError? ValidateIsOwner(int ownerId, int userId, int tournamentId)
-        => ownerId != userId ? TournamentErrors.TournamentNotOwner(userId, tournamentId) : null;
+    public static Result ValidateParticipantExists(TournamentParticipant? participant, int tournamentId, int participantId)
+        => participant == null
+            ? Result.Failure(TournamentErrors.ParticipantNotFound(tournamentId, participantId))
+            : Result.Success();
 
-    public static IError? ValidateTournamentIsNotClosed(Tournament tournament, DateTime now)
-        => !tournament.IsActive(now) ? TournamentErrors.TournamentClosed(tournament.Id) : null;
+    public static Result ValidateIsOwner(int ownerId, int userId, int tournamentId)
+        => ownerId != userId
+            ? Result.Failure(TournamentErrors.TournamentNotOwner(userId, tournamentId))
+            : Result.Success();
 
-    public static IError? ValidateUserNotAlreadyParticipant(Tournament tournament, int userId)
-        => tournament.Participants.Any(tp => tp.ParticipantId == userId) ? TournamentErrors.UserAlreadyParticipant(userId, tournament.Id) : null;
+    public static Result ValidateTournamentNameNotEmpty(string? name)
+        => string.IsNullOrWhiteSpace(name)
+            ? Result.Failure(TournamentErrors.TournamentNameEmpty())
+            : Result.Success();
 
-    public static IError? ValidateTournamentNameNotEmpty(string? name)
-        => string.IsNullOrWhiteSpace(name) ? TournamentErrors.TournamentNameEmpty() : null;
+    public static Result ValidateMaxParticipantsAtLeastTwo(int maxParticipants)
+        => maxParticipants < 2
+            ? Result.Failure(TournamentErrors.InvalidMaxParticipants(maxParticipants))
+            : Result.Success();
 
-    public static IError? ValidateTournamentNotFull(Tournament tournament)
-        => tournament.Participants.Count >= tournament.MaxParticipants ? TournamentErrors.TournamentFull(tournament.Id, tournament.MaxParticipants) : null;
+    public static Result ValidateMaxParticipantsNotBelowParticipantCount(int tournamentId, int currentParticipantCount, int maxParticipants)
+        => maxParticipants < currentParticipantCount
+            ? Result.Failure(TournamentErrors.MaxParticipantsBelowParticipantCount(tournamentId, maxParticipants, currentParticipantCount))
+            : Result.Success();
 
-    public static IError? ValidateMaxParticipantsAtLeastTwo(int maxParticipants)
-        => maxParticipants < 2 ? TournamentErrors.InvalidMaxParticipants(maxParticipants) : null;
+    public static Result ValidateStartDateHasMinimumLeadTime(DateTime startDate, DateTime now)
+        => startDate < now.Add(MinimumStartDateLeadTime)
+            ? Result.Failure(TournamentErrors.StartDateTooSoon(startDate))
+            : Result.Success();
 
-    public static IError? ValidateMaxParticipantsNotBelowParticipantCount(int tournamentId, int currentParticipantCount, int maxParticipants)
-        => maxParticipants < currentParticipantCount ? TournamentErrors.MaxParticipantsBelowParticipantCount(tournamentId, maxParticipants, currentParticipantCount) : null;
+    public static Result ValidateCanWithdrawParticipant(int ownerId, int callerId, int participantId, int tournamentId)
+        => callerId == ownerId || callerId == participantId
+            ? Result.Success()
+            : Result.Failure(TournamentErrors.NotAuthorizedForWithdrawal(callerId, tournamentId, participantId));
 
-    public static IError? ValidateStartDateHasMinimumLeadTime(DateTime startDate, DateTime now)
-        => startDate < now.Add(MinimumStartDateLeadTime) ? TournamentErrors.StartDateTooSoon(startDate) : null;
+    public static Result ValidateFormatSupportsWithdrawal(Tournament tournament)
+        => tournament.Format != TournamentFormat.RoundRobin
+            ? Result.Failure(TournamentErrors.WithdrawalNotSupportedForFormat(tournament.Id))
+            : Result.Success();
 
-    public static IError? ValidateTournamentCanBeDeleted(Tournament tournament)
-        => (tournament.Status == TournamentStatus.Closed || tournament.Status == TournamentStatus.Completed) && tournament.Bracket != null
-            ? TournamentErrors.CannotDeleteTournamentWithBracket(tournament.Id)
-            : null;
+    public static Result ValidateBracketGeneratedForWithdrawal(bool bracketExists, int tournamentId)
+        => bracketExists
+            ? Result.Success()
+            : Result.Failure(TournamentErrors.WithdrawalRequiresBracket(tournamentId));
 
-    public static IError? ValidateCanWithdrawParticipant(int ownerId, int callerId, int participantId, int tournamentId)
-        => callerId == ownerId || callerId == participantId ? null : TournamentErrors.NotAuthorizedForWithdrawal(callerId, tournamentId, participantId);
+    public static Result ValidateEntryFeeNotNegative(long entryFeeAmount)
+        => entryFeeAmount < 0
+            ? Result.Failure(TournamentErrors.InvalidEntryFee(entryFeeAmount))
+            : Result.Success();
 
-    public static IError? ValidateFormatSupportsWithdrawal(Tournament tournament)
-        => tournament.Format != TournamentFormat.RoundRobin ? TournamentErrors.WithdrawalNotSupportedForFormat(tournament.Id) : null;
-
-    public static IError? ValidateBracketGeneratedForWithdrawal(bool bracketExists, int tournamentId)
-        => bracketExists ? null : TournamentErrors.WithdrawalRequiresBracket(tournamentId);
-
-    public static IError? ValidateEntryFeeNotNegative(long entryFeeAmount)
-        => entryFeeAmount < 0 ? TournamentErrors.InvalidEntryFee(entryFeeAmount) : null;
-
-    public static IError? ValidatePrizeAmountsArePositive(IEnumerable<PrizeInput> prizes)
-    {
-        var invalid = prizes.FirstOrDefault(p => p.Amount <= 0);
-        return invalid is null ? null : TournamentErrors.InvalidPrizeAmount(invalid.Placement, invalid.Amount);
-    }
-
-    public static IError? ValidatePrizePlacements(IReadOnlyCollection<PrizeInput> prizes, int maxParticipants)
-    {
-        if (prizes.Count == 0)
-            return null;
-
-        var placements = prizes.Select(p => p.Placement).Order().ToList();
-        var isContiguousFromOne = placements.Select((placement, index) => placement == index + 1).All(ok => ok);
-
-        return isContiguousFromOne && placements.Count <= maxParticipants
-            ? null
-            : TournamentErrors.InvalidPrizePlacements(maxParticipants);
-    }
-
-    public static IError? ValidatePrizePlacementsSupportedByFormat(IReadOnlyCollection<PrizeInput> prizes, TournamentFormat format)
-        => format == TournamentFormat.SingleElimination && prizes.Any(p => p.Placement > 2)
-            ? TournamentErrors.PrizePlacementNotSupportedForFormat(format)
-            : null;
-
-    public static IError? ValidatePaidTermsCanChange(int tournamentId, PrizePoolStatus prizePoolStatus, int entryCount)
+    public static Result ValidatePaidTermsCanChange(int tournamentId, PrizePoolStatus prizePoolStatus, int entryCount)
         => (prizePoolStatus is PrizePoolStatus.NotRequired or PrizePoolStatus.Unfunded) && entryCount == 0
-            ? null
-            : TournamentErrors.PaidTermsLocked(tournamentId);
-
+            ? Result.Success()
+            : Result.Failure(TournamentErrors.PaidTermsLocked(tournamentId));
 }

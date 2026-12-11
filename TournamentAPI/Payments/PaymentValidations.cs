@@ -1,3 +1,4 @@
+using TournamentAPI.Common;
 using TournamentAPI.Data.Models;
 
 namespace TournamentAPI.Payments;
@@ -11,19 +12,25 @@ public static class PaymentValidations
         "IS", "LI", "NO"
     };
 
-    public static IError? ValidatePayoutCountry(string country)
-        => PayoutCountries.Contains(country) ? null : PaymentErrors.UnsupportedPayoutCountry(country);
+    public static Result ValidatePayoutCountry(string country)
+        => PayoutCountries.Contains(country)
+            ? Result.Success()
+            : Result.Failure(PaymentErrors.UnsupportedPayoutCountry(country));
 
-    public static IError? ValidateTournamentDoesNotRequireCheckout(int tournamentId, long entryFeeAmount)
-        => entryFeeAmount > 0 ? PaymentErrors.PaidTournamentRequiresCheckout(tournamentId) : null;
+    public static Result ValidateTournamentDoesNotRequireCheckout(int tournamentId, long entryFeeAmount)
+        => entryFeeAmount > 0
+            ? Result.Failure(PaymentErrors.PaidTournamentRequiresCheckout(tournamentId))
+            : Result.Success();
 
-    public static IError? ValidatePrizePoolFundable(Tournament tournament, DateTime now)
+    public static Result ValidatePrizePoolFundable(Tournament tournament, DateTime now)
         => tournament.Status == TournamentStatus.Closed
            && tournament.StartDate > now
            && tournament.PrizePoolStatus == PrizePoolStatus.Unfunded
-            ? null
-            : PaymentErrors.PrizePoolNotFundable(tournament.Id);
+            ? Result.Success()
+            : Result.Failure(PaymentErrors.PrizePoolNotFundable(tournament.Id));
 
-    public static IError? ValidatePayoutAccountEnabledForPaidTournament(int ownerId, long entryFeeAmount, PayoutAccountStatus payoutAccountStatus)
-        => entryFeeAmount > 0 && payoutAccountStatus != PayoutAccountStatus.Enabled ? PaymentErrors.PayoutAccountNotEnabled(ownerId) : null;
+    public static Result ValidatePayoutAccountEnabledForPaidTournament(int ownerId, long entryFeeAmount, PayoutAccountStatus payoutAccountStatus)
+        => entryFeeAmount > 0 && payoutAccountStatus != PayoutAccountStatus.Enabled
+            ? Result.Failure(PaymentErrors.PayoutAccountNotEnabled(ownerId))
+            : Result.Success();
 }
