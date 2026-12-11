@@ -1,10 +1,15 @@
+using TournamentAPI.Common;
 using TournamentAPI.Data.Models;
-using TournamentAPI.Extensions;
 
 namespace TournamentAPI.Users;
 
 public static class UserValidations
 {
-    public static IError? ValidateUserExists(ApplicationUser? user, int userId)
-       => user == null ? UserErrors.UserNotFound(userId).ToGraphQLErrors().Single() : null;
+    public static Result ValidateUserExists(ApplicationUser? user, int userId)
+        => ValidateUserExists(user != null, userId);
+
+    public static Result ValidateUserExists(bool exists, int userId)
+        => exists
+            ? Result.Success()
+            : Result.Failure(UserErrors.UserNotFound(userId));
 }
