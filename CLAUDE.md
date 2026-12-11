@@ -40,7 +40,11 @@ Modular monolith: one ASP.NET Core deployable, one shared database, feature fold
 
 - Nullable reference types and implicit usings are on everywhere; treat nullability warnings as real problems, not noise
 - Queries and mutations are grouped per feature using `[ExtendObjectType]` on static partial classes. Domain entities double as GraphQL output types; fields that shouldn't be in the schema are marked `[GraphQLIgnore]`
-- Validation methods return `IError?`, with `null` meaning valid, instead of throwing
+- Rules that need only the entity itself and its loaded collections are public `Ensure*` methods on the entity. They return `Result` or `Result<T>` and take `now` as a parameter when time matters (ADR 0015)
+- Rules that need a query or another entity stay static `Validate*` functions in `<Feature>Validations`. They return `Result`, never `IError?` and never throw
+- Error factories in `<Feature>Errors` return `Error`. `IError` appears only at the HotChocolate boundary (`ToGraphQLErrors`, error filters)
+- Public methods on entities carry `[GraphQLIgnore]`, otherwise HotChocolate exposes them as fields. A unit test reflects over the entity types and fails if one is missing
+- `DomainException` is only for invariant breaches a client can't trigger, such as `Enroll` on a full tournament after the ladder passed. A client mistake is a `Result`. Mutations never catch `DomainException`
 - Mutation inputs are records; domain entities are mutable classes
 - Data loaders are static methods tagged `[DataLoader]` inside a `[DataLoaderGroup]` class
 - Write out every `using` directive explicitly rather than relying on a linter to add it later
@@ -51,7 +55,8 @@ Modular monolith: one ASP.NET Core deployable, one shared database, feature fold
 - Implementation-first HotChocolate over code-first
 - Type-extension GraphQL layer (`[ExtendObjectType]`) instead of one large `Query`/`Mutation` class
 - Entities exposed directly as GraphQL types, trimmed down with `[GraphQLIgnore]`
-- Validation as small static functions returning `IError?`, composed through `IResolverContext.TryReportError`
+- Validation as small static functions returning `Result`, composed through the single `IResolverContext.TryReportError(Result)`. Catch and concurrency paths report with `ReportError(Error)`
+- Hybrid rule placement: entity-local rules as domain methods on the entity, rules that need outside data as static validations (ADR 0015)
 - Optimistic concurrency (`[Timestamp]`, version tokens) for contested writes, with `DbUpdateException` handling as the fallback for whatever slips past it
 - Soft delete with global query filters on every domain entity
 - An ADR in `docs/adr/` for any decision with a real trade-off
@@ -60,7 +65,7 @@ Modular monolith: one ASP.NET Core deployable, one shared database, feature fold
 
 - Repository pattern
 - AutoMapper, or any mapping library
-- Exceptions for business-logic flow
+- Exceptions for business-logic flow (`DomainException` for invariant breaches is the one exception)
 
 ## Common commands
 
