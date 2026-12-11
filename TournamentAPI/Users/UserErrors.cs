@@ -19,12 +19,11 @@ public static class UserErrors
             UserErrorCodes.InvalidCredentials,
             "The provided credentials are invalid.");
 
-    public static IError RegistrationFailed(string[] errors) =>
-        ErrorBuilder.New()
-            .SetMessage("User registration failed.")
-            .SetCode(UserErrorCodes.RegistrationFailed)
-            .SetExtension("Errors", errors)
-            .Build();
+    public static Error RegistrationFailed(string[] errors) =>
+        new(
+            UserErrorCodes.RegistrationFailed,
+            "User registration failed.",
+            new Dictionary<string, object?> { ["Errors"] = errors });
 
     public static Error RefreshTokenExpired() =>
         new(
@@ -46,17 +45,15 @@ public static class UserErrors
             UserErrorCodes.RefreshTokenReused,
             "This refresh token has already been used. All active sessions have been revoked as a precaution.");
 
-    public static IError UnableToSetRefreshTokenCookie() =>
-        ErrorBuilder.New()
-            .SetMessage("Unable to set refresh token cookie.")
-            .SetCode(UserErrorCodes.UnableToSetRefreshTokenCookie)
-            .Build();
+    public static Error UnableToSetRefreshTokenCookie() =>
+        new(
+            UserErrorCodes.UnableToSetRefreshTokenCookie,
+            "Unable to set refresh token cookie.");
 
-    public static IError HttpContextUnavailable() =>
-        ErrorBuilder.New()
-            .SetMessage("Unable to process the request because no HTTP context is available.")
-            .SetCode(UserErrorCodes.HttpContextUnavailable)
-            .Build();
+    public static Error HttpContextUnavailable() =>
+        new(
+            UserErrorCodes.HttpContextUnavailable,
+            "Unable to process the request because no HTTP context is available.");
 
     public static Error AccountLockedOut =>
         new(
