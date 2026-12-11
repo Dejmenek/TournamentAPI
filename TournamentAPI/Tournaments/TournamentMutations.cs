@@ -41,25 +41,25 @@ public static partial class TournamentMutations
             return null;
         }
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentIsNotClosed(tournament, DateTime.UtcNow)))
+        if (resolverContext.TryReportError(tournament.EnsureOpenForEnrollment(DateTime.UtcNow)))
         {
             participantMetrics.JoinAttempt("closed");
             return null;
         }
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentNotFull(tournament)))
+        if (resolverContext.TryReportError(tournament.EnsureNotFull()))
         {
             participantMetrics.JoinAttempt("full");
             return null;
         }
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateUserNotAlreadyParticipant(tournament, userId)))
+        if (resolverContext.TryReportError(tournament.EnsureNotParticipant(userId)))
         {
             participantMetrics.JoinAttempt("already_joined");
             return null;
         }
 
-        tournament.Enroll(userId);
+        tournament.Enroll(userId, DateTime.UtcNow);
 
         try
         {
@@ -115,13 +115,13 @@ public static partial class TournamentMutations
         if (resolverContext.TryReportError(TournamentValidations.ValidateEntryFeeNotNegative(input.EntryFeeAmount)))
             return null;
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidatePrizeAmountsArePositive(prizes)))
+        if (resolverContext.TryReportError(Tournament.EnsurePrizeAmountsArePositive(prizes)))
             return null;
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidatePrizePlacements(prizes, input.MaxParticipants)))
+        if (resolverContext.TryReportError(Tournament.EnsurePrizePlacements(prizes, input.MaxParticipants)))
             return null;
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidatePrizePlacementsSupportedByFormat(prizes, format)))
+        if (resolverContext.TryReportError(Tournament.EnsurePrizePlacementsSupportedByFormat(prizes, format)))
             return null;
 
         var tournament = new Tournament
@@ -241,7 +241,7 @@ public static partial class TournamentMutations
         if (resolverContext.TryReportError(TournamentValidations.ValidateMaxParticipantsAtLeastTwo(input.MaxParticipants.Value)))
             return true;
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentIsNotClosed(tournament, DateTime.UtcNow)))
+        if (resolverContext.TryReportError(tournament.EnsureOpenForEnrollment(DateTime.UtcNow)))
             return true;
 
         var currentParticipantCount = await context.TournamentParticipants
@@ -281,7 +281,7 @@ public static partial class TournamentMutations
 
         if (input.Prizes != null)
         {
-            if (resolverContext.TryReportError(TournamentValidations.ValidatePrizeAmountsArePositive(input.Prizes)))
+            if (resolverContext.TryReportError(Tournament.EnsurePrizeAmountsArePositive(input.Prizes)))
                 return true;
 
             context.RemoveRange(tournament.ReplacePrizes(input.Prizes));
@@ -303,8 +303,8 @@ public static partial class TournamentMutations
         IReadOnlyList<PrizeInput> currentPrizes = input.Prizes
             ?? tournament.Prizes.Select(p => new PrizeInput(p.Placement, p.Amount)).ToList();
 
-        return resolverContext.TryReportError(TournamentValidations.ValidatePrizePlacements(currentPrizes, tournament.MaxParticipants))
-            || resolverContext.TryReportError(TournamentValidations.ValidatePrizePlacementsSupportedByFormat(currentPrizes, tournament.Format));
+        return resolverContext.TryReportError(Tournament.EnsurePrizePlacements(currentPrizes, tournament.MaxParticipants))
+            || resolverContext.TryReportError(Tournament.EnsurePrizePlacementsSupportedByFormat(currentPrizes, tournament.Format));
     }
 
     private static async Task<bool> ApplyStatusAsync(
@@ -414,7 +414,7 @@ public static partial class TournamentMutations
         if (tournament is null)
             return null;
 
-        if (resolverContext.TryReportError(TournamentValidations.ValidateTournamentCanBeDeleted(tournament)))
+        if (resolverContext.TryReportError(tournament.EnsureCanBeDeleted()))
             return null;
 
         var wasOpen = tournament.Status == TournamentStatus.Open;
@@ -465,7 +465,7 @@ public static partial class TournamentMutations
 
         var participant = tournament.Participants.FirstOrDefault(p => p.ParticipantId == input.ParticipantId);
 
-        if (resolverContext.TryReportError(participant is null ? TournamentErrors.ParticipantNotFound(input.TournamentId, input.ParticipantId) : null))
+        if (resolverContext.TryReportError(TournamentValidations.ValidateParticipantExists(participant, input.TournamentId, input.ParticipantId)))
             return null;
 
         var scheduledMatches = tournament.Bracket!.Matches

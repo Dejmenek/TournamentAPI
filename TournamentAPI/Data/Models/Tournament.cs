@@ -46,8 +46,67 @@ public class Tournament : ISoftDeletable
     public bool IsActive(DateTime utcNow) => Status == TournamentStatus.Open && StartDate > utcNow;
 
     [GraphQLIgnore]
-    public void Enroll(int userId)
+    public Result EnsureOpenForEnrollment(DateTime now)
+        => IsActive(now)
+            ? Result.Success()
+            : Result.Failure(TournamentErrors.TournamentClosed(Id));
+
+    [GraphQLIgnore]
+    public Result EnsureNotFull()
+        => Participants.Count >= MaxParticipants
+            ? Result.Failure(TournamentErrors.TournamentFull(Id, MaxParticipants))
+            : Result.Success();
+
+    [GraphQLIgnore]
+    public Result EnsureNotParticipant(int userId)
+        => Participants.Any(tp => tp.ParticipantId == userId)
+            ? Result.Failure(TournamentErrors.UserAlreadyParticipant(userId, Id))
+            : Result.Success();
+
+    [GraphQLIgnore]
+    public Result EnsureCanBeDeleted()
+        => (Status == TournamentStatus.Closed || Status == TournamentStatus.Completed) && Bracket != null
+            ? Result.Failure(TournamentErrors.CannotDeleteTournamentWithBracket(Id))
+            : Result.Success();
+
+    [GraphQLIgnore]
+    public static Result EnsurePrizeAmountsArePositive(IEnumerable<PrizeInput> prizes)
     {
+        var invalid = prizes.FirstOrDefault(p => p.Amount <= 0);
+        return invalid is null
+            ? Result.Success()
+            : Result.Failure(TournamentErrors.InvalidPrizeAmount(invalid.Placement, invalid.Amount));
+    }
+
+    [GraphQLIgnore]
+    public static Result EnsurePrizePlacements(IReadOnlyCollection<PrizeInput> prizes, int maxParticipants)
+    {
+        if (prizes.Count == 0)
+            return Result.Success();
+
+        var placements = prizes.Select(p => p.Placement).Order().ToList();
+        var isContiguousFromOne = placements.Select((placement, index) => placement == index + 1).All(ok => ok);
+
+        return isContiguousFromOne && placements.Count <= maxParticipants
+            ? Result.Success()
+            : Result.Failure(TournamentErrors.InvalidPrizePlacements(maxParticipants));
+    }
+
+    [GraphQLIgnore]
+    public static Result EnsurePrizePlacementsSupportedByFormat(IReadOnlyCollection<PrizeInput> prizes, TournamentFormat format)
+        => format == TournamentFormat.SingleElimination && prizes.Any(p => p.Placement > 2)
+            ? Result.Failure(TournamentErrors.PrizePlacementNotSupportedForFormat(format))
+            : Result.Success();
+
+    [GraphQLIgnore]
+    public void Enroll(int userId, DateTime now)
+    {
+        var failure = new[] { EnsureOpenForEnrollment(now), EnsureNotFull(), EnsureNotParticipant(userId) }
+            .FirstOrDefault(r => r.IsFailure);
+
+        if (failure is not null)
+            throw new DomainException($"Tournament {Id} can't enroll participant {userId}: {failure.Error.Message}");
+
         Participants.Add(new()
         {
             TournamentId = Id,
