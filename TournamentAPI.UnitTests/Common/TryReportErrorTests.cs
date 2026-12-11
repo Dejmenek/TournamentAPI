@@ -69,22 +69,15 @@ public class TryReportErrorTests
     }
 
     [Fact]
-    public void TryReportError_WithIError_StillReportsIt()
+    public void ReportError_WithError_ReportsMappedErrorOnce()
     {
-        IError error = ErrorBuilder.New().SetMessage("m").SetCode("c").Build();
+        var error = new Error("Tournament.Full", "Full.", new Dictionary<string, object?> { ["TournamentId"] = 4 });
 
-        bool reported = _context.TryReportError(error);
+        _context.ReportError(error);
 
-        Assert.True(reported);
-        _context.Received(1).ReportError(error);
-    }
-
-    [Fact]
-    public void TryReportError_WithNullIError_ReturnsFalse()
-    {
-        bool reported = _context.TryReportError((IError?)null);
-
-        Assert.False(reported);
-        _context.DidNotReceiveWithAnyArgs().ReportError(default(IError)!);
+        _context.Received(1).ReportError(Arg.Is<IError>(e =>
+            e.Code == "Tournament.Full"
+            && e.Message == "Full."
+            && (int)e.Extensions!["TournamentId"]! == 4));
     }
 }

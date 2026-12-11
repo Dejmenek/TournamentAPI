@@ -7,23 +7,20 @@ namespace TournamentAPI.Extensions;
 
 public static class ResolverContextExtensions
 {
-    public static bool TryReportError(this IResolverContext resolverContext, IError? error)
-    {
-        if (error is null) return false;
-        resolverContext.ReportError(error);
-        return true;
-    }
-
     public static bool TryReportError(this IResolverContext resolverContext, Result result)
     {
         if (result.IsSuccess) return false;
 
-        foreach (var error in result.Error.ToGraphQLErrors())
-        {
-            resolverContext.ReportError(error);
-        }
-
+        resolverContext.ReportError(result.Error);
         return true;
+    }
+
+    public static void ReportError(this IResolverContext resolverContext, Error error)
+    {
+        foreach (var graphQLError in error.ToGraphQLErrors())
+        {
+            resolverContext.ReportError(graphQLError);
+        }
     }
 
     public static IEnumerable<IError> ToGraphQLErrors(this Error error)
